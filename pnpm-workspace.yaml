@@ -38,15 +38,15 @@ catalog:
   "@tailwindcss/postcss": "^4.3.5"
   "class-variance-authority": "^0.7.1"
   "clsx": "^2.1.1"
-  "tailwind-merge": "^3.7.0"
+  "tailwind-merge": "^3.7.1"
 
   # Theme
   "next-themes": "^0.4.6"
 
   # Animation
-  remotion: "4.0.544"
-  "@remotion/cli": "4.0.544"
-  "@remotion/player": "4.0.544"
+  remotion: "4.0.545"
+  "@remotion/cli": "4.0.545"
+  "@remotion/player": "4.0.545"
 
   # Server state (the mobile app; the site reads on the server)
   "@tanstack/react-query": "^5.107.2"
