@@ -66,7 +66,9 @@ function buildSecurityHeaders(nonce: string): Record<string, string> {
   const sbOrigin = supabaseOrigin();
   const sbHttp = sbOrigin ?? "https://*.supabase.co";
   const sbWs = sbOrigin
-    ? `${sbOrigin.startsWith("https://") ? "wss://" : "ws://"}${sbOrigin.replace(/^https?:\/\//, "")}`
+    ? isDev
+      ? sbOrigin.replace(/^http/, "ws")
+      : `wss://${sbOrigin.replace(/^https?:\/\//, "")}`
     : "wss://*.supabase.co";
   const imgSrc = [
     "'self'",

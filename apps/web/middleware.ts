@@ -105,7 +105,9 @@ function buildSecurityHeaders(nonce: string, pathname: string): Record<string, s
   const configuredSupabase = parseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
   const supabaseHttp = configuredSupabase ? configuredSupabase.origin : "https://*.supabase.co";
   const supabaseWs = configuredSupabase
-    ? `${configuredSupabase.protocol === "https:" ? "wss:" : "ws:"}//${configuredSupabase.host}`
+    ? isDev
+      ? configuredSupabase.origin.replace(/^http/, "ws")
+      : `wss://${configuredSupabase.host}`
     : "wss://*.supabase.co";
 
   return {
