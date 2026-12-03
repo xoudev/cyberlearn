@@ -1,5 +1,6 @@
+import { AUDIT_ACTION } from "../audit-actions.js";
 import { prisma } from "../prisma.js";
-import type { Category, Difficulty, ChallengeType, ProgressStatus } from "@prisma/client";
+import type { Category, Difficulty, ChallengeType, Prisma, ProgressStatus } from "@prisma/client";
 
 export interface ChallengeWithProgress {
   id: string;
@@ -362,6 +363,194 @@ export const challengeRepository = {
           select: { id: true, orderIndex: true, content: true, xpCost: true },
         },
         _count: { select: { progress: { where: { status: "COMPLETED" } } } },
+      },
+    });
+  },
+
+  /** Creates a challenge and writes its audit log entry in one transaction. */
+  async createWithAudit(
+    data: Prisma.ChallengeUncheckedCreateInput,
+    actorId: string,
+    auditMetadata: Prisma.InputJsonObject,
+  ): Promise<{ id: string }> {
+    return prisma.$transaction(async (tx) => {
+      const created = await tx.challenge.create({
+        data,
+        select: { id: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: AUDIT_ACTION.challenge.create,
+          targetType: "Challenge",
+          targetId: created.id,
+          metadata: auditMetadata,
+        },
+      });
+      return created;
+    });
+  },
+
+  /** Updates a challenge and records which fields changed in the same transaction. */
+  async updateWithAudit(
+    id: string,
+    data: Prisma.ChallengeUncheckedUpdateInput,
+    selectBefore: Prisma.ChallengeSelect,
+    computeChanged: (before: Record<string, unknown>) => string[],
+    actorId: string,
+  ): Promise<"missing" | "updated"> {
+    return prisma.$transaction(async (tx) => {
+      const before = await tx.challenge.findUnique({ where: { id }, select: selectBefore });
+      if (!before) return "missing" as const;
+      await tx.challenge.update({ where: { id }, data });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: AUDIT_ACTION.challenge.update,
+          targetType: "Challenge",
+          targetId: id,
+          metadata: { changed: computeChanged(before as Record<string, unknown>) },
+        },
+      });
+      return "updated" as const;
+    });
+  },
+
+  /** Sets a challenge's active flag and records the audit row atomically. */
+  async setActiveWithAudit(id: string, isActive: boolean, actorId: string): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+      await tx.challenge.update({ where: { id }, data: { isActive } });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: AUDIT_ACTION.challenge.activeUpdate,
+          targetType: "Challenge",
+          targetId: id,
+          metadata: { isActive },
+        },
+      });
+    });
+  },
+
+  /** Reads challenge identity and user-progress count before deletion. */
+  async findForDeleteCheck(
+    id: string,
+  ): Promise<{ refCode: string; title: string; progressCount: number } | null> {
+    const existing = await prisma.challenge.findUnique({
+      where: { id },
+      select: { refCode: true, title: true },
+    });
+    if (!existing) return null;
+    const progressCount = await prisma.userChallengeProgress.count({ where: { challengeId: id } });
+    return { ...existing, progressCount };
+  },
+
+  /** Deletes a challenge and records its audit row atomically. */
+  async deleteWithAudit(
+    id: string,
+    meta: { refCode: string; title: string },
+    actorId: string,
+  ): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+      await tx.challenge.delete({ where: { id } });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: AUDIT_ACTION.challenge.delete,
+          targetType: "Challenge",
+          targetId: id,
+          metadata: { refCode: meta.refCode, title: meta.title },
+        },
+      });
+    });
+  },
+
+  /** Creates a hint on a challenge and writes its audit row atomically. */
+  async createHintWithAudit(
+    challengeId: string,
+    data: { content: string; xpCost: number; orderIndex: number },
+    actorId: string,
+  ): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+      const hint = await tx.challengeHint.create({
+        data: { challengeId, ...data },
+        select: { id: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: AUDIT_ACTION.challenge.hintCreate,
+          targetType: "Challenge",
+          targetId: challengeId,
+          metadata: { hintId: hint.id, xpCost: data.xpCost },
+        },
+      });
+    });
+  },
+
+  /** Updates a challenge hint and writes its audit row atomically. */
+  async updateHintWithAudit(
+    hintId: string,
+    data: { content: string; xpCost: number },
+    actorId: string,
+  ): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+      const hint = await tx.challengeHint.update({
+        where: { id: hintId },
+        data,
+        select: { challengeId: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: AUDIT_ACTION.challenge.hintUpdate,
+          targetType: "Challenge",
+          targetId: hint.challengeId,
+          metadata: { hintId, xpCost: data.xpCost },
+        },
+      });
+    });
+  },
+
+  /** Deletes a challenge hint and writes its audit row atomically. */
+  async deleteHintWithAudit(hintId: string, actorId: string): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+      const hint = await tx.challengeHint.delete({
+        where: { id: hintId },
+        select: { challengeId: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: AUDIT_ACTION.challenge.hintDelete,
+          targetType: "Challenge",
+          targetId: hint.challengeId,
+          metadata: { hintId },
+        },
+      });
+    });
+  },
+
+  /** Reads challenge fields needed to validate tournament eligibility. */
+  async findForTournamentValidation(ids: string[]) {
+    return prisma.challenge.findMany({
+      where: { id: { in: ids } },
+      select: { title: true, type: true, flag: true, machine: true },
+    });
+  },
+
+  /** Flag-based challenges offered in tournament composition forms. */
+  async findTournamentOptions() {
+    return prisma.challenge.findMany({
+      where: { type: { in: ["CTF", "SCRIPT"] } },
+      orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        title: true,
+        refCode: true,
+        type: true,
+        difficulty: true,
+        isActive: true,
       },
     });
   },

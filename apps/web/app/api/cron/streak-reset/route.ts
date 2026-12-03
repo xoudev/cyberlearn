@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@cyberlearn/db";
+import { userRepository } from "@cyberlearn/db";
 import { applyDayBoundary, dayKey } from "@cyberlearn/lib";
 
 import { requestLogger } from "@/lib/request-logger";
@@ -35,16 +35,7 @@ async function resetStreaks(now: Date): Promise<{
   // safe to skip - anyone active more recently is still within the grace window.
   const cutoff = new Date(now.getTime() - 20 * 60 * 60 * 1000);
 
-  const candidates = await prisma.user.findMany({
-    where: { streakDays: { gt: 0 }, lastActiveAt: { lt: cutoff } },
-    select: {
-      id: true,
-      streakDays: true,
-      longestStreak: true,
-      streakFreezes: true,
-      lastActiveAt: true,
-    },
-  });
+  const candidates = await userRepository.findStreakCandidates(cutoff);
 
   const frozenIds: { id: string; freezes: number; frozenDay: string | null }[] = [];
   const brokenIds: string[] = [];
@@ -67,18 +58,12 @@ async function resetStreaks(now: Date): Promise<{
   }
 
   const ops: Promise<unknown>[] = frozenIds.map((f) =>
-    prisma.user.update({
-      where: { id: f.id },
-      // Advance lastActiveAt to the frozen (yesterday) day so the gap stays
-      // consistent on the next run and on the user's next activity.
-      data: {
-        streakFreezes: f.freezes,
-        ...(f.frozenDay ? { lastActiveAt: new Date(`${f.frozenDay}T12:00:00Z`) } : {}),
-      },
-    }),
+    // Advance lastActiveAt to the frozen (yesterday) day so the gap stays
+    // consistent on the next run and on the user's next activity.
+    userRepository.applyStreakFreeze(f.id, f.freezes, f.frozenDay),
   );
   if (brokenIds.length > 0) {
-    ops.push(prisma.user.updateMany({ where: { id: { in: brokenIds } }, data: { streakDays: 0 } }));
+    ops.push(userRepository.resetStreaks(brokenIds));
   }
   // Isolate failures: one bad write must not abort the whole nightly batch.
   const results = await Promise.allSettled(ops);

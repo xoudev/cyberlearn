@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { requireRequestUser } from "@/lib/auth";
 import { saveOnboardingProfile } from "@/lib/onboarding/steps";
 
 /** What the identity form held when it was sent. */
@@ -34,14 +34,7 @@ export async function completeOnboarding(
   _prev: OnboardingActionState,
   formData: FormData,
 ): Promise<OnboardingActionState> {
-  const supabase = await getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
+  const user = await requireRequestUser();
 
   const result = await saveOnboardingProfile(user.id, {
     username: formData.get("username"),

@@ -2,7 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { auditLogRepository, banRepository, moderationRepository, prisma } from "@cyberlearn/db";
+import {
+  auditLogRepository,
+  banRepository,
+  moderationRepository,
+  notificationRepository,
+} from "@cyberlearn/db";
 import { AUDIT_ACTION } from "@cyberlearn/db/audit-actions";
 import { BAN_DURATIONS, banExpiryFor, isBanDurationKey, moderationNotice } from "@cyberlearn/lib";
 import { sendBanNoticeEmail, sendModerationNoticeEmail } from "@cyberlearn/email";
@@ -168,15 +173,13 @@ export async function resolveModerationAction(
         sanctionLabel,
       });
 
-      await prisma.notification.create({
-        data: {
-          userId: author.id,
-          type: "MODERATION_ALERT",
-          title: notice.title,
-          body: notice.body,
-          actionUrl: RECORD_PATH,
-          metadata: { stage: outcome === "OVERTURNED" ? "restored" : "removed" },
-        },
+      await notificationRepository.create({
+        userId: author.id,
+        type: "MODERATION_ALERT",
+        title: notice.title,
+        body: notice.body,
+        actionUrl: RECORD_PATH,
+        metadata: { stage: outcome === "OVERTURNED" ? "restored" : "removed" },
       });
 
       if (author.preferences?.emailNotifications !== false) {

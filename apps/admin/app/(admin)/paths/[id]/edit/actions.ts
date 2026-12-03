@@ -2,8 +2,7 @@
 
 import { redirect, notFound } from "next/navigation";
 import { z } from "zod";
-import { auditLogRepository, pathRepository, prisma } from "@cyberlearn/db";
-import { AUDIT_ACTION } from "@cyberlearn/db/audit-actions";
+import { pathRepository } from "@cyberlearn/db";
 import { pathRefCodeSchema, UPLOADED_COVER_PREFIX } from "@cyberlearn/types";
 import { errorMessage, logger } from "@cyberlearn/lib/logger";
 import { requireAdminAction } from "@/lib/auth";
@@ -72,10 +71,7 @@ export async function updatePathAction(
 
   const [admin, existing] = await Promise.all([
     requireAdminAction(),
-    prisma.path.findUnique({
-      where: { id },
-      select: { id: true, refCode: true, slug: true, status: true, publishedAt: true },
-    }),
+    pathRepository.findForConsoleEditCheck(id),
   ]);
   if (!existing) notFound();
 
@@ -85,21 +81,11 @@ export async function updatePathAction(
   const slugChanged = data.slug !== existing.slug;
 
   if (refCodeChanged || slugChanged) {
-    const [refConflict, slugConflict] = await Promise.all([
-      refCodeChanged
-        ? prisma.path.findFirst({
-            where: { refCode: data.refCode, NOT: { id } },
-            select: { id: true },
-          })
-        : Promise.resolve(null),
-      slugChanged
-        ? prisma.path.findFirst({
-            where: { slug: data.slug, NOT: { id } },
-            select: { id: true },
-          })
-        : Promise.resolve(null),
-    ]);
-    if (refConflict)
+    const { refCodeConflict, slugConflict } = await pathRepository.findConflicts(id, {
+      ...(refCodeChanged ? { refCode: data.refCode } : {}),
+      ...(slugChanged ? { slug: data.slug } : {}),
+    });
+    if (refCodeConflict)
       return { error: "Ce refCode existe déjà.", fieldErrors: { refCode: "Déjà utilisé" } };
     if (slugConflict)
       return { error: "Ce slug existe déjà.", fieldErrors: { slug: "Déjà utilisé" } };
@@ -109,33 +95,19 @@ export async function updatePathAction(
     status === "PUBLISHED" && existing.status !== "PUBLISHED" ? new Date() : existing.publishedAt;
 
   try {
-    await prisma.$transaction(
-      async (tx) => {
-        await tx.path.update({
-          where: { id },
-          data: {
-            ...data,
-            coverImageUrl: coverImageUrl !== "" ? (coverImageUrl ?? null) : null,
-            status,
-            publishedAt,
-          },
-        });
-        // Not a delete and a recreate: that dropped every lesson's module and
-        // flag, so one save emptied the modules the sync had filled.
-        await pathRepository.replaceLessons(id, orderedLessonIds, tx);
-        await auditLogRepository.record(
-          {
-            actorId: admin.id,
-            action: AUDIT_ACTION.path.update,
-            targetType: "Path",
-            targetId: id,
-            metadata: { title: data.title, status, lessonCount: orderedLessonIds.length },
-          },
-          tx,
-        );
+    await pathRepository.updateWithLessonsAndAudit({
+      id,
+      data: {
+        ...data,
+        coverImageUrl: coverImageUrl !== "" ? (coverImageUrl ?? null) : null,
+        status,
+        publishedAt,
       },
-      { timeout: SAVE_PATH_TIMEOUT_MS },
-    );
+      orderedLessonIds,
+      actorId: admin.id,
+      auditMetadata: { title: data.title, status, lessonCount: orderedLessonIds.length },
+      timeoutMs: SAVE_PATH_TIMEOUT_MS,
+    });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Erreur inconnue";
     if (msg.includes("Unique constraint") && msg.includes("refCode"))

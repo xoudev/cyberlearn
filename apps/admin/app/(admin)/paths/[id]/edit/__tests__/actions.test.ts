@@ -8,21 +8,13 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => {
-  const tx = {
-    path: { update: vi.fn() },
-  };
-  return {
-    tx,
-    record: vi.fn(),
-    requireAdminAction: vi.fn(),
-    findUnique: vi.fn(),
-    findFirst: vi.fn(),
-    replaceLessons: vi.fn(),
-    loggerError: vi.fn(),
-    transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
-  };
-});
+const m = vi.hoisted(() => ({
+  requireAdminAction: vi.fn(),
+  findForConsoleEditCheck: vi.fn(),
+  findConflicts: vi.fn(),
+  updateWithLessonsAndAudit: vi.fn(),
+  loggerError: vi.fn(),
+}));
 
 vi.mock("@cyberlearn/lib/logger", () => ({
   logger: { error: m.loggerError },
@@ -31,11 +23,10 @@ vi.mock("@cyberlearn/lib/logger", () => ({
 
 vi.mock("@/lib/auth", () => ({ requireAdminAction: m.requireAdminAction }));
 vi.mock("@cyberlearn/db", () => ({
-  auditLogRepository: { record: m.record },
-  pathRepository: { replaceLessons: m.replaceLessons },
-  prisma: {
-    path: { findUnique: m.findUnique, findFirst: m.findFirst },
-    $transaction: m.transaction,
+  pathRepository: {
+    findForConsoleEditCheck: m.findForConsoleEditCheck,
+    findConflicts: m.findConflicts,
+    updateWithLessonsAndAudit: m.updateWithLessonsAndAudit,
   },
 }));
 vi.mock("next/navigation", () => ({
@@ -75,44 +66,41 @@ function form(lessonIds: string[]): FormData {
 beforeEach(() => {
   vi.clearAllMocks();
   m.requireAdminAction.mockResolvedValue({ id: "admin-1" });
-  m.findUnique.mockResolvedValue({
+  m.findForConsoleEditCheck.mockResolvedValue({
     id: PATH,
     refCode: "CL-PATH-102-V01",
     slug: "linux",
     status: "PUBLISHED",
     publishedAt: new Date("2026-10-01T00:00:00Z"),
   });
+  m.findConflicts.mockResolvedValue({ refCodeConflict: false, slugConflict: false });
+  m.updateWithLessonsAndAudit.mockResolvedValue(undefined);
 });
 
 describe("updatePathAction", () => {
   it("hands the lessons, in order, to the repository inside the path's transaction", async () => {
     await expect(updatePathAction(PATH, {}, form([L2, L1]))).rejects.toThrow("REDIRECT /paths");
 
-    expect(m.replaceLessons).toHaveBeenCalledExactlyOnceWith(PATH, [L2, L1], m.tx);
-    // The client of the transaction has no pathLesson at all: the links are
-    // the repository's to write, which keeps their module.
-    expect(m.tx).not.toHaveProperty("pathLesson");
-    expect(m.tx.path.update).toHaveBeenCalledTimes(1);
-    // The audit row too, by the same transaction's client.
-    expect(m.record).toHaveBeenCalledOnce();
-    const [audit, db] = m.record.mock.calls[0] as [Record<string, unknown>, unknown];
-    expect(audit).toMatchObject({
-      action: "path.update",
-      targetId: PATH,
-      metadata: { lessonCount: 2 },
-    });
-    expect(db).toBe(m.tx);
+    const expectedMeta: unknown = expect.objectContaining({ lessonCount: 2 });
+    expect(m.updateWithLessonsAndAudit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        id: PATH,
+        orderedLessonIds: [L2, L1],
+        actorId: "admin-1",
+        auditMetadata: expectedMeta,
+      }),
+    );
   });
 
   it("gives the transaction time to write a long path, row after row", async () => {
-    // Linux has 90 lessons and the repository writes them one at a time:
-    // Prisma's default of 5 s is not enough against the remote database.
     await expect(updatePathAction(PATH, {}, form([L2, L1]))).rejects.toThrow("REDIRECT /paths");
-    expect(m.transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 60_000 });
+    expect(m.updateWithLessonsAndAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ timeoutMs: 60_000 }),
+    );
   });
 
   it("logs a failed save and answers with the generic error", async () => {
-    m.replaceLessons.mockRejectedValueOnce(new Error("Transaction already closed"));
+    m.updateWithLessonsAndAudit.mockRejectedValueOnce(new Error("Transaction already closed"));
     const state = await updatePathAction(PATH, {}, form([L1]));
     expect(state.error).toBe("Erreur lors de la mise à jour.");
     expect(m.loggerError).toHaveBeenCalledWith(
@@ -123,7 +111,9 @@ describe("updatePathAction", () => {
 
   it("empties the path when the list is empty, still through the repository", async () => {
     await expect(updatePathAction(PATH, {}, form([]))).rejects.toThrow("REDIRECT /paths");
-    expect(m.replaceLessons).toHaveBeenCalledExactlyOnceWith(PATH, [], m.tx);
+    expect(m.updateWithLessonsAndAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ id: PATH, orderedLessonIds: [] }),
+    );
   });
 
   it("writes nothing when the lesson list cannot be read", async () => {
@@ -131,6 +121,6 @@ describe("updatePathAction", () => {
     data.set("lessonIds", "[not json");
     const state = await updatePathAction(PATH, {}, data);
     expect(state.fieldErrors?.lessonIds).toBe("Liste de leçons illisible.");
-    expect(m.transaction).not.toHaveBeenCalled();
+    expect(m.updateWithLessonsAndAudit).not.toHaveBeenCalled();
   });
 });

@@ -3,10 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import "./path-detail.css";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { requireRequestUser } from "@/lib/auth";
 import { indexPlacements, type LockState, resumeLesson } from "@cyberlearn/lib/paths/unlock";
 import { unlocksEveryLesson } from "@/lib/lessons/access";
-import { requireUser } from "@cyberlearn/lib";
 import { groupIntoModules } from "@cyberlearn/lib/paths/modules";
 import { isCertifiablePath } from "@cyberlearn/lib/paths/certificate";
 import { lessonRepository, pathRepository, quizRepository, ratingRepository } from "@cyberlearn/db";
@@ -40,8 +39,7 @@ export default async function PathDetailPage({
   params: Promise<{ slug: string }>;
 }): Promise<React.ReactElement> {
   const { slug } = await params;
-  const supabase = await getSupabaseServerClient();
-  const authUser = await requireUser(supabase);
+  const authUser = await requireRequestUser();
 
   // Only a path this reader may open, with its published lessons (findDetailFor).
   const path = await pathRepository.findDetailFor(slug, authUser.id);

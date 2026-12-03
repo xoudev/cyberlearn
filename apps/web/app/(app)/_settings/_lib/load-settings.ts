@@ -1,5 +1,12 @@
 import type { User } from "@supabase/supabase-js";
-import { messageRepository, moderationRepository, prisma } from "@cyberlearn/db";
+import {
+  accountDeletionRepository,
+  certificateRepository,
+  messageRepository,
+  moderationRepository,
+  preferencesRepository,
+  userRepository,
+} from "@cyberlearn/db";
 import { canDisableOwnMfa } from "@/lib/auth/mfa-removal";
 import { resolveAvatarSrc } from "@/lib/avatar/storage";
 import type {
@@ -22,10 +29,7 @@ import type {
  */
 
 export async function loadProfileSection(userId: string): Promise<ProfileSectionData> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { username: true, displayName: true, bio: true, avatarUrl: true },
-  });
+  const user = await userRepository.findProfileSettings(userId);
   const avatarUrl = user?.avatarUrl ?? "";
   // An uploaded photo needs a signed URL for its preview; built-ins and
   // glyphs pass through unchanged (the form draws those itself).
@@ -43,15 +47,7 @@ export async function loadProfileSection(userId: string): Promise<ProfileSection
 
 export async function loadPrivacySection(userId: string): Promise<PrivacySectionData> {
   const [prefs, blocked] = await Promise.all([
-    prisma.userPreferences.findUnique({
-      where: { userId },
-      select: {
-        leaderboardVisibility: true,
-        publicProfile: true,
-        friendsLeaderboard: true,
-        messagesFrom: true,
-      },
-    }),
+    preferencesRepository.findPrivacySettings(userId),
     messageRepository.listBlocked(userId),
   ]);
   return {
@@ -64,23 +60,12 @@ export async function loadPrivacySection(userId: string): Promise<PrivacySection
 }
 
 export async function loadPreferencesSection(userId: string): Promise<PreferencesSectionData> {
-  const prefs = await prisma.userPreferences.findUnique({
-    where: { userId },
-    select: { spacedRepetition: true },
-  });
+  const prefs = await preferencesRepository.findSpacedRepetition(userId);
   return { spacedRepetition: prefs?.spacedRepetition ?? true };
 }
 
 export async function loadNotificationsSection(userId: string): Promise<NotificationsSectionData> {
-  const prefs = await prisma.userPreferences.findUnique({
-    where: { userId },
-    select: {
-      reviewReminders: true,
-      weeklyDigest: true,
-      streakReminder: true,
-      emailNotifications: true,
-    },
-  });
+  const prefs = await preferencesRepository.findNotificationSettings(userId);
   return {
     reviewReminders: prefs?.reviewReminders ?? true,
     weeklyDigest: prefs?.weeklyDigest ?? true,
@@ -116,16 +101,12 @@ export async function loadAccountSection(user: User): Promise<AccountSectionData
 }
 
 export async function loadDataSection(userId: string): Promise<DataSectionData> {
-  const [activeToken, certificateCount] = await Promise.all([
-    prisma.accountDeletionToken.findFirst({
-      where: { userId, usedAt: null, expiresAt: { gt: new Date() } },
-      orderBy: { createdAt: "desc" },
-      select: { expiresAt: true },
-    }),
-    prisma.certificate.count({ where: { userId } }),
+  const [activeExpiry, certificateCount] = await Promise.all([
+    accountDeletionRepository.findActiveExpiry(userId),
+    certificateRepository.countForUser(userId),
   ]);
   return {
-    pendingExpiresAt: activeToken?.expiresAt.toISOString() ?? null,
+    pendingExpiresAt: activeExpiry?.toISOString() ?? null,
     certificateCount,
   };
 }

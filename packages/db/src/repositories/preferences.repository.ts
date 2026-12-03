@@ -42,4 +42,38 @@ export const preferencesRepository = {
       },
     });
   },
+
+  /** Privacy preferences for the settings drawer. */
+  async findPrivacySettings(userId: string) {
+    return prisma.userPreferences.findUnique({
+      where: { userId },
+      select: {
+        leaderboardVisibility: true,
+        publicProfile: true,
+        friendsLeaderboard: true,
+        messagesFrom: true,
+      },
+    });
+  },
+
+  /** Spaced-repetition preference for the settings drawer. */
+  async findSpacedRepetition(userId: string) {
+    return prisma.userPreferences.findUnique({
+      where: { userId },
+      select: { spacedRepetition: true },
+    });
+  },
+
+  /** Notification preferences for the settings drawer. */
+  async findNotificationSettings(userId: string) {
+    return prisma.userPreferences.findUnique({
+      where: { userId },
+      select: {
+        reviewReminders: true,
+        weeklyDigest: true,
+        streakReminder: true,
+        emailNotifications: true,
+      },
+    });
+  },
 };

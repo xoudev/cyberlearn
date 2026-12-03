@@ -665,4 +665,79 @@ export const ticketRepository = {
       },
     });
   },
+
+  /** Updates a ticket status and writes the audit log entry in one transaction. */
+  async updateStatusWithAudit(
+    ticketId: string,
+    status: TicketStatus,
+    actorId: string,
+  ): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+      await tx.contactTicket.update({
+        where: { id: ticketId },
+        data: { status },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: AUDIT_ACTION.ticket.statusUpdate,
+          targetType: "ContactTicket",
+          targetId: ticketId,
+          metadata: { status },
+        },
+      });
+    });
+  },
+
+  /** Reads a ticket's current status (used after replying to format the e-mail). */
+  async findStatusById(ticketId: string): Promise<TicketStatus | null> {
+    const row = await prisma.contactTicket.findUnique({
+      where: { id: ticketId },
+      select: { status: true },
+    });
+    return row?.status ?? null;
+  },
+
+  /** Reads the requester and metadata needed to reply to a ticket. */
+  async findReplyRecipient(ticketId: string) {
+    return prisma.contactTicket.findUnique({
+      where: { id: ticketId },
+      select: {
+        id: true,
+        userId: true,
+        subject: true,
+        theme: true,
+        email: true,
+        user: {
+          select: {
+            email: true,
+            displayName: true,
+            preferences: { select: { emailNotifications: true } },
+          },
+        },
+      },
+    });
+  },
+
+  /** Reads a ban-appeal ticket along with the contested ban target. */
+  async findAppealTarget(ticketId: string) {
+    return prisma.contactTicket.findUnique({
+      where: { id: ticketId },
+      select: {
+        id: true,
+        userId: true,
+        subject: true,
+        theme: true,
+        email: true,
+        user: {
+          select: {
+            email: true,
+            displayName: true,
+            preferences: { select: { emailNotifications: true } },
+          },
+        },
+        appealFor: { select: { id: true, userId: true } },
+      },
+    });
+  },
 };

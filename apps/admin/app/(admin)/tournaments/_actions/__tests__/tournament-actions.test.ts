@@ -19,11 +19,8 @@ const m = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth", () => ({ requireAdminAction: m.requireAdminAction }));
 vi.mock("@cyberlearn/db", () => ({
-  LIVE_CLASS_FILTER: { archivedAt: null },
-  prisma: {
-    class: { count: m.classCount },
-    challenge: { findMany: m.challengeFindMany },
-  },
+  classRepository: { countLiveByIds: m.classCount },
+  challengeRepository: { findForTournamentValidation: m.challengeFindMany },
   auditLogRepository: { record: m.record },
   tournamentRepository: {
     create: m.create,

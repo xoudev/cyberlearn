@@ -1,22 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => {
-  const tx = { contactTicket: { update: vi.fn<(args: unknown) => Promise<unknown>>() } };
-  return {
-    tx,
-    requireAdminAction: vi.fn<() => Promise<{ id: string }>>(),
-    record: vi.fn<(entry: Record<string, unknown>, db?: unknown) => Promise<void>>(),
-    transaction: vi.fn<(work: (client: typeof tx) => Promise<unknown>) => Promise<unknown>>(),
-    revalidatePath: vi.fn<(path: string) => void>(),
-    loggerError: vi.fn(),
-  };
-});
+const m = vi.hoisted(() => ({
+  requireAdminAction: vi.fn<() => Promise<{ id: string }>>(),
+  updateStatusWithAudit:
+    vi.fn<(ticketId: string, status: string, actorId: string) => Promise<void>>(),
+  revalidatePath: vi.fn<(path: string) => void>(),
+  loggerError: vi.fn(),
+}));
 
 vi.mock("@/lib/auth", () => ({ requireAdminAction: m.requireAdminAction }));
 vi.mock("@cyberlearn/db", () => ({
-  prisma: { $transaction: m.transaction },
-  auditLogRepository: { record: m.record },
-  ticketRepository: {},
+  auditLogRepository: {},
+  banRepository: {},
+  notificationRepository: {},
+  ticketRepository: { updateStatusWithAudit: m.updateStatusWithAudit },
 }));
 vi.mock("@cyberlearn/email", () => ({ sendTicketReplyEmail: vi.fn() }));
 vi.mock("@cyberlearn/lib/logger", () => ({
@@ -30,20 +27,12 @@ vi.mock("next/cache", () => ({ revalidatePath: m.revalidatePath }));
 const { updateTicketStatusAction } = await import("../ticket-actions");
 const { isTicketStatus, TICKET_STATUSES } = await import("../../tickets/ticket-meta");
 
-/**
- * Changing a ticket's status from the console: the value is checked rather
- * than cast on its way in, and a failure comes back as a sentence under the
- * control instead of an error page.
- */
-
 const TICKET = "55555555-5555-4555-8555-555555555555";
 
 beforeEach(() => {
   vi.clearAllMocks();
   m.requireAdminAction.mockResolvedValue({ id: "admin-1" });
-  m.tx.contactTicket.update.mockResolvedValue({});
-  m.record.mockResolvedValue(undefined);
-  m.transaction.mockImplementation((work) => work(m.tx));
+  m.updateStatusWithAudit.mockResolvedValue(undefined);
 });
 
 describe("isTicketStatus", () => {
@@ -61,27 +50,16 @@ describe("isTicketStatus", () => {
 describe("updateTicketStatusAction", () => {
   it("writes the status and its audit row together", async () => {
     await expect(updateTicketStatusAction(TICKET, "IN_PROGRESS")).resolves.toEqual({ ok: true });
-    expect(m.transaction).toHaveBeenCalledOnce();
-    expect(m.tx.contactTicket.update).toHaveBeenCalledWith({
-      where: { id: TICKET },
-      data: { status: "IN_PROGRESS" },
-    });
-    // In the transaction that changes the status, by its client.
-    expect(m.record).toHaveBeenCalledExactlyOnceWith(
-      {
-        actorId: "admin-1",
-        action: "ticket.status.update",
-        targetType: "ContactTicket",
-        targetId: TICKET,
-        metadata: { status: "IN_PROGRESS" },
-      },
-      m.tx,
+    expect(m.updateStatusWithAudit).toHaveBeenCalledExactlyOnceWith(
+      TICKET,
+      "IN_PROGRESS",
+      "admin-1",
     );
     expect(m.revalidatePath).toHaveBeenCalledWith(`/tickets/${TICKET}`);
   });
 
   it("says so when the database refuses, rather than throwing to the error page", async () => {
-    m.transaction.mockRejectedValue(new Error("connection reset"));
+    m.updateStatusWithAudit.mockRejectedValue(new Error("connection reset"));
     const result = await updateTicketStatusAction(TICKET, "RESOLVED");
     expect(result.ok).toBe(false);
     expect(result.error).toMatch(/n'a pas pu être changé/u);

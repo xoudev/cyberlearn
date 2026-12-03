@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma, notificationRepository, reviewCardRepository } from "@cyberlearn/db";
+import { notificationRepository, reviewCardRepository } from "@cyberlearn/db";
 
 import { errorMessage } from "@cyberlearn/lib/logger";
 import { requestLogger } from "@/lib/request-logger";
@@ -54,16 +54,7 @@ async function sendReminders(now: Date): Promise<ReminderSummary> {
   // reminder would be notified again every day. One reminder per user per
   // day is enough.
   const alreadyNotified = new Set(
-    (
-      await prisma.notification.findMany({
-        where: {
-          userId: { in: userIds },
-          type: "REVIEW_REMINDER",
-          createdAt: { gte: startOfDay },
-        },
-        select: { userId: true },
-      })
-    ).map((n) => n.userId),
+    await notificationRepository.findRemindedUsersSince(userIds, startOfDay),
   );
 
   let sent = 0;

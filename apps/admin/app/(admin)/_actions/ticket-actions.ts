@@ -6,7 +6,6 @@ import {
   auditLogRepository,
   banRepository,
   notificationRepository,
-  prisma,
   ticketRepository,
   type AddNoteResult,
   type AssignTicketResult,
@@ -44,22 +43,7 @@ export async function updateTicketStatusAction(
   // thrown: a thrown error took the administrator off the ticket to the
   // console's error page.
   try {
-    await prisma.$transaction(async (tx) => {
-      await tx.contactTicket.update({
-        where: { id: input.data.ticketId },
-        data: { status: input.data.status },
-      });
-      await auditLogRepository.record(
-        {
-          actorId: admin.id,
-          action: AUDIT_ACTION.ticket.statusUpdate,
-          targetType: "ContactTicket",
-          targetId: input.data.ticketId,
-          metadata: { status: input.data.status },
-        },
-        tx,
-      );
-    });
+    await ticketRepository.updateStatusWithAudit(input.data.ticketId, input.data.status, admin.id);
   } catch (error) {
     logger.error({ scope: "tickets", err: errorMessage(error) }, "status update failed");
     return { ok: false, error: "Le statut n'a pas pu être changé. Rien n'a été modifié." };
@@ -74,22 +58,6 @@ const replySchema = z.object({
   ticketId: z.guid(),
   body: z.string().trim().min(2).max(5000),
 });
-
-/** What a reply's e-mail needs to know about the ticket and the person behind it. */
-const REPLY_RECIPIENT = {
-  id: true,
-  userId: true,
-  subject: true,
-  theme: true,
-  email: true,
-  user: {
-    select: {
-      email: true,
-      displayName: true,
-      preferences: { select: { emailNotifications: true } },
-    },
-  },
-} as const;
 
 interface ReplyRecipient {
   id: string;
@@ -131,10 +99,7 @@ async function emailReply(ticket: ReplyRecipient, reply: string): Promise<void> 
   if (to === null || !wantsEmail) return;
 
   try {
-    const status = await prisma.contactTicket.findUnique({
-      where: { id: ticket.id },
-      select: { status: true },
-    });
+    const status = await ticketRepository.findStatusById(ticket.id);
     await sendTicketReplyEmail({
       apiKey: env.RESEND_API_KEY,
       from: env.RESEND_FROM_EMAIL,
@@ -142,7 +107,7 @@ async function emailReply(ticket: ReplyRecipient, reply: string): Promise<void> 
       displayName: ticket.user?.displayName ?? "",
       subject: ticket.subject,
       reply,
-      statusLabel: STATUS_META[status?.status ?? "IN_PROGRESS"]?.label ?? "En cours",
+      statusLabel: STATUS_META[status ?? "IN_PROGRESS"]?.label ?? "En cours",
       ticketUrl: learnerUrl(`/support/${ticket.id}`),
       siteUrl: learnerSiteUrl(),
     });
@@ -202,10 +167,7 @@ export async function replyToTicketAction(
   const input = replySchema.safeParse({ ticketId, body });
   if (!input.success) return { ok: false, error: "Message vide ou trop long." };
 
-  const ticket = await prisma.contactTicket.findUnique({
-    where: { id: input.data.ticketId },
-    select: REPLY_RECIPIENT,
-  });
+  const ticket = await ticketRepository.findReplyRecipient(input.data.ticketId);
   if (!ticket) return { ok: false, error: "Ticket introuvable." };
 
   // The console used to write into any ticket whatever its status, including
@@ -242,8 +204,6 @@ export async function replyToTicketAction(
   revalidatePath(`/tickets/${ticket.id}`);
   return { ok: true };
 }
-
-// ── An appeal accepted ───────────────────────────────────────────────────────
 
 const liftAppealSchema = z.object({
   ticketId: z.guid(),
@@ -302,10 +262,7 @@ export async function liftAppealedBanAction(
   const reason = parsed.data.reason ?? "";
   const reply = parsed.data.reply ?? "";
 
-  const ticket = await prisma.contactTicket.findUnique({
-    where: { id: ticketId },
-    select: { ...REPLY_RECIPIENT, appealFor: { select: { id: true, userId: true } } },
-  });
+  const ticket = await ticketRepository.findAppealTarget(ticketId);
   if (!ticket) return { error: "Ticket introuvable." };
   const ban = ticket.appealFor;
   if (ban === null) return { error: "Ce ticket ne conteste aucun bannissement." };

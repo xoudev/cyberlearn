@@ -1,4 +1,4 @@
-import { prisma, tournamentRepository } from "@cyberlearn/db";
+import { notificationRepository, tournamentRepository } from "@cyberlearn/db";
 import {
   tournamentDateLabel,
   type TournamentTeamScope,
@@ -30,8 +30,8 @@ export async function announceTournament(
     const userIds = await tournamentRepository.membersOf(classIds);
     if (userIds.length === 0) return;
     const versus = tournament.teamScope === "CLASS" ? "classe contre classe" : "école contre école";
-    await prisma.notification.createMany({
-      data: userIds.map((userId) => ({
+    await notificationRepository.createMany(
+      userIds.map((userId) => ({
         userId,
         type: "TOURNAMENT_ANNOUNCED" as const,
         title: `Tournoi CTF : ${tournament.title}`.slice(0, 200),
@@ -39,7 +39,7 @@ export async function announceTournament(
         actionUrl: `/tournaments/${tournament.id}`,
         metadata: { tournamentId: tournament.id },
       })),
-    });
+    );
   } catch (error) {
     logger.error(
       { scope: "tournament", err: errorMessage(error), tournamentId: tournament.id },

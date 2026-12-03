@@ -476,4 +476,63 @@ export const badgeRepository = {
       },
     });
   },
+
+  /** Creates a badge from the admin console. */
+  async createForConsole(data: Prisma.BadgeCreateInput) {
+    return prisma.badge.create({ data });
+  },
+
+  /** Updates a badge from the admin console. */
+  async updateForConsole(id: string, data: Prisma.BadgeUpdateInput) {
+    return prisma.badge.update({ where: { id }, data });
+  },
+
+  /** Flips a badge's active flag and records the audit row atomically. */
+  async toggleActiveWithAudit(id: string, actorId: string): Promise<boolean> {
+    const badge = await prisma.badge.findUnique({
+      where: { id },
+      select: { isActive: true },
+    });
+    if (!badge) return false;
+    const isActive = !badge.isActive;
+    await prisma.$transaction(async (tx) => {
+      await tx.badge.update({ where: { id }, data: { isActive } });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: AUDIT_ACTION.badge.activeUpdate,
+          targetType: "Badge",
+          targetId: id,
+          metadata: { isActive },
+        },
+      });
+    });
+    return true;
+  },
+
+  /** Deletes a badge if nobody has earned it yet, writing the audit row in the same transaction. */
+  async deleteIfUnusedWithAudit(
+    id: string,
+    actorId: string,
+  ): Promise<"NOT_FOUND" | "IN_USE" | "DELETED"> {
+    const badge = await prisma.badge.findUnique({
+      where: { id },
+      select: { name: true, _count: { select: { userBadges: true } } },
+    });
+    if (!badge) return "NOT_FOUND";
+    if (badge._count.userBadges > 0) return "IN_USE";
+    await prisma.$transaction(async (tx) => {
+      await tx.badge.delete({ where: { id } });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: AUDIT_ACTION.badge.delete,
+          targetType: "Badge",
+          targetId: id,
+          metadata: { name: badge.name },
+        },
+      });
+    });
+    return "DELETED";
+  },
 };

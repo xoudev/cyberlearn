@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { classRepository, prisma } from "@cyberlearn/db";
+import { classRepository, lessonRepository, userRepository } from "@cyberlearn/db";
 import { requireRequestUser } from "@/lib/auth";
 import { announceAssignedWork } from "@/lib/classes/work-assigned-notice";
 
@@ -55,10 +55,7 @@ export async function assignLessonAction(
     dueAt = parsedDate;
   }
 
-  const lesson = await prisma.lesson.findUnique({
-    where: { id: parsed.data.lessonId },
-    select: { id: true, title: true, slug: true, status: true },
-  });
+  const lesson = await lessonRepository.findForAssignment(parsed.data.lessonId);
   if (!lesson) return { error: "Leçon introuvable." };
   // Setting a draft would send the class to a page they cannot open.
   if (lesson.status !== "PUBLISHED") return { error: "Cette leçon n'est pas publiée." };
@@ -78,17 +75,17 @@ export async function assignLessonAction(
   if (created) {
     // The auth user carries an id, not a name; the e-mail says who set the
     // work, so the name comes from the row rather than from the session.
-    const [klass, teacher] = await Promise.all([
-      prisma.class.findUnique({ where: { id: parsed.data.classId }, select: { name: true } }),
-      prisma.user.findUnique({ where: { id: user.id }, select: { displayName: true } }),
+    const [className, teacherName] = await Promise.all([
+      classRepository.findNameById(parsed.data.classId),
+      userRepository.findDisplayName(user.id),
     ]);
     notified = await announceAssignedWork({
       classId: parsed.data.classId,
-      className: klass?.name ?? "ta classe",
+      className: className ?? "ta classe",
       kind: "lesson",
       workTitle: lesson.title,
       workPath: `/lessons/${lesson.slug}`,
-      teacherName: teacher?.displayName ?? "Ton professeur",
+      teacherName: teacherName ?? "Ton professeur",
       dueAt,
       instructions: parsed.data.instructions === "" ? null : (parsed.data.instructions ?? null),
     });

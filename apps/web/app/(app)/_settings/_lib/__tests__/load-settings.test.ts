@@ -9,12 +9,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { db, resolveAvatarSrc, canDisableOwnMfa } = vi.hoisted(() => ({
   db: {
-    prisma: {
-      user: { findUnique: vi.fn() },
-      userPreferences: { findUnique: vi.fn() },
-      accountDeletionToken: { findFirst: vi.fn() },
-      certificate: { count: vi.fn() },
+    userRepository: { findProfileSettings: vi.fn() },
+    preferencesRepository: {
+      findPrivacySettings: vi.fn(),
+      findSpacedRepetition: vi.fn(),
+      findNotificationSettings: vi.fn(),
     },
+    accountDeletionRepository: { findActiveExpiry: vi.fn() },
+    certificateRepository: { countForUser: vi.fn() },
     moderationRepository: { findForUser: vi.fn() },
     messageRepository: { listBlocked: vi.fn() },
   },
@@ -44,10 +46,12 @@ const USER = person(true);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  db.prisma.user.findUnique.mockResolvedValue(null);
-  db.prisma.userPreferences.findUnique.mockResolvedValue(null);
-  db.prisma.accountDeletionToken.findFirst.mockResolvedValue(null);
-  db.prisma.certificate.count.mockResolvedValue(0);
+  db.userRepository.findProfileSettings.mockResolvedValue(null);
+  db.preferencesRepository.findPrivacySettings.mockResolvedValue(null);
+  db.preferencesRepository.findSpacedRepetition.mockResolvedValue(null);
+  db.preferencesRepository.findNotificationSettings.mockResolvedValue(null);
+  db.accountDeletionRepository.findActiveExpiry.mockResolvedValue(null);
+  db.certificateRepository.countForUser.mockResolvedValue(0);
   db.moderationRepository.findForUser.mockResolvedValue([]);
   db.messageRepository.listBlocked.mockResolvedValue([]);
   canDisableOwnMfa.mockResolvedValue(true);
@@ -81,7 +85,7 @@ describe("the settings loaders", () => {
   });
 
   it("sign an uploaded photo for its preview, and only an uploaded one", async () => {
-    db.prisma.user.findUnique.mockResolvedValueOnce({
+    db.userRepository.findProfileSettings.mockResolvedValueOnce({
       username: "ada",
       displayName: "Ada",
       bio: null,
@@ -92,7 +96,7 @@ describe("the settings loaders", () => {
       "https://storage.example/signed",
     );
 
-    db.prisma.user.findUnique.mockResolvedValueOnce({
+    db.userRepository.findProfileSettings.mockResolvedValueOnce({
       username: "ada",
       displayName: "Ada",
       bio: "",
@@ -103,17 +107,22 @@ describe("the settings loaders", () => {
   });
 
   it("return what the drawer accepts, dates as strings", async () => {
-    db.prisma.user.findUnique.mockResolvedValue({
+    db.userRepository.findProfileSettings.mockResolvedValue({
       username: "ada",
       displayName: "Ada",
       bio: "Hello",
       avatarUrl: "/avatars/01.png",
     });
-    db.prisma.userPreferences.findUnique.mockResolvedValue({
+    db.preferencesRepository.findPrivacySettings.mockResolvedValue({
       leaderboardVisibility: "PUBLIC",
       publicProfile: false,
       friendsLeaderboard: true,
+      messagesFrom: "EVERYONE",
+    });
+    db.preferencesRepository.findSpacedRepetition.mockResolvedValue({
       spacedRepetition: false,
+    });
+    db.preferencesRepository.findNotificationSettings.mockResolvedValue({
       reviewReminders: false,
       weeklyDigest: true,
       streakReminder: false,
@@ -129,10 +138,10 @@ describe("the settings loaders", () => {
         reviewedAt: null,
       },
     ]);
-    db.prisma.accountDeletionToken.findFirst.mockResolvedValue({
-      expiresAt: new Date("2026-10-06T12:00:00Z"),
-    });
-    db.prisma.certificate.count.mockResolvedValue(2);
+    db.accountDeletionRepository.findActiveExpiry.mockResolvedValue(
+      new Date("2026-10-06T12:00:00Z"),
+    );
+    db.certificateRepository.countForUser.mockResolvedValue(2);
 
     const settings = await loadSettings(USER);
     const parsed = settingsDataSchema.safeParse(JSON.parse(JSON.stringify(settings)));
@@ -148,15 +157,13 @@ describe("the settings loaders", () => {
 
   it("read the caller's rows only", async () => {
     await loadSettings(USER);
-    expect(db.prisma.user.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "user-1" } }),
-    );
-    for (const call of db.prisma.userPreferences.findUnique.mock.calls) {
-      expect(call[0]).toMatchObject({ where: { userId: "user-1" } });
-    }
+    expect(db.userRepository.findProfileSettings).toHaveBeenCalledWith("user-1");
+    expect(db.preferencesRepository.findPrivacySettings).toHaveBeenCalledWith("user-1");
+    expect(db.preferencesRepository.findSpacedRepetition).toHaveBeenCalledWith("user-1");
+    expect(db.preferencesRepository.findNotificationSettings).toHaveBeenCalledWith("user-1");
     expect(db.moderationRepository.findForUser).toHaveBeenCalledWith("user-1");
     expect(db.messageRepository.listBlocked).toHaveBeenCalledWith("user-1");
-    expect(db.prisma.certificate.count).toHaveBeenCalledWith({ where: { userId: "user-1" } });
+    expect(db.certificateRepository.countForUser).toHaveBeenCalledWith("user-1");
     expect(canDisableOwnMfa).toHaveBeenCalledWith("user-1");
   });
 

@@ -1,4 +1,4 @@
-import { classRepository, prisma } from "@cyberlearn/db";
+import { classRepository } from "@cyberlearn/db";
 import { sendClassInvitationEmail } from "@cyberlearn/email";
 import { consoleDateFormat } from "@/lib/console-time";
 import { env } from "@/lib/env";
@@ -44,13 +44,7 @@ export async function inviteAndNotify(
 
   if (created.length === 0) return { invited: [], renewed, mailFailed: [] };
 
-  const klass = await prisma.class.findUnique({
-    where: { id: classId },
-    select: {
-      name: true,
-      promotion: { select: { name: true, establishment: { select: { name: true } } } },
-    },
-  });
+  const klass = await classRepository.findNoticeContext(classId);
   if (!klass) return { invited: created, renewed, mailFailed: created };
 
   const expiryLabel = consoleDateFormat({ dateStyle: "long" }).format(expiresAt);

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { auditLogRepository, classRepository, prisma } from "@cyberlearn/db";
+import { auditLogRepository, classRepository, userRepository } from "@cyberlearn/db";
 import { AUDIT_ACTION, type AuditAction } from "@cyberlearn/db/audit-actions";
 import { parseRosterInput } from "@cyberlearn/lib";
 import type { Prisma } from "@cyberlearn/db";
@@ -66,13 +66,10 @@ export async function createEstablishmentAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Champs invalides." };
 
   try {
-    const created = await prisma.establishment.create({
-      data: {
-        name: parsed.data.name,
-        slug: parsed.data.slug,
-        city: parsed.data.city === "" ? null : (parsed.data.city ?? null),
-      },
-      select: { id: true },
+    const created = await classRepository.createEstablishment({
+      name: parsed.data.name,
+      slug: parsed.data.slug,
+      city: parsed.data.city === "" ? null : (parsed.data.city ?? null),
     });
     await audit(admin.id, AUDIT_ACTION.class.establishmentCreate, created.id, {
       name: parsed.data.name,
@@ -98,14 +95,11 @@ export async function createPromotionAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Champs invalides." };
 
   try {
-    const created = await prisma.promotion.create({
-      data: {
-        establishmentId: parsed.data.establishmentId,
-        name: parsed.data.name,
-        slug: parsed.data.slug,
-        startYear: parsed.data.startYear ?? null,
-      },
-      select: { id: true },
+    const created = await classRepository.createPromotion({
+      establishmentId: parsed.data.establishmentId,
+      name: parsed.data.name,
+      slug: parsed.data.slug,
+      startYear: parsed.data.startYear ?? null,
     });
     await audit(admin.id, AUDIT_ACTION.class.promotionCreate, created.id, {
       name: parsed.data.name,
@@ -182,18 +176,8 @@ export async function addMembersAction(
   // Two lookups rather than one: an address and a handle are different columns,
   // and a token is only ever one of the two by this point.
   const [byEmail, byHandle] = await Promise.all([
-    emails.length > 0
-      ? prisma.user.findMany({
-          where: { email: { in: emails } },
-          select: { id: true, email: true },
-        })
-      : Promise.resolve([]),
-    handles.length > 0
-      ? prisma.user.findMany({
-          where: { username: { in: handles } },
-          select: { id: true, username: true },
-        })
-      : Promise.resolve([]),
+    userRepository.findByEmails(emails),
+    userRepository.findByUsernames(handles),
   ]);
 
   const found = new Set(byEmail.map((u) => u.email.toLowerCase()));
@@ -312,10 +296,7 @@ export async function assignTeacherAction(
 
   // A class is followed by teachers, so the account has to be one. Without this
   // an admin could assign a student and hand them their classmates' progress.
-  const teacher = await prisma.user.findUnique({
-    where: { id: parsed.data.teacherId },
-    select: { role: true },
-  });
+  const teacher = await userRepository.findRoleById(parsed.data.teacherId);
   if (teacher?.role !== "TEACHER" && teacher?.role !== "ADMIN") {
     return { error: "Ce compte n'a pas le rôle Professeur." };
   }

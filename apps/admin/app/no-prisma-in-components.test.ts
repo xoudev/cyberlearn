@@ -14,15 +14,15 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = join(__dirname, "..");
 
-function componentFiles(dir: string): string[] {
+function appSourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
       return entry.name === "node_modules" || entry.name === "__tests__"
         ? []
-        : componentFiles(path);
+        : appSourceFiles(path);
     }
-    return entry.name.endsWith(".tsx") && !entry.name.includes(".test.") ? [path] : [];
+    return /\.(ts|tsx)$/u.test(entry.name) && !entry.name.includes(".test.") ? [path] : [];
   });
 }
 
@@ -30,13 +30,13 @@ function componentFiles(dir: string): string[] {
 const PRISMA_IMPORT = /import\s*\{[^}]*\bprisma\b[^}]*\}\s*from\s*"@cyberlearn\/db"/u;
 
 describe("components and Prisma", () => {
-  it("finds the components to check", () => {
-    expect(componentFiles(join(ROOT, "app")).length).toBeGreaterThan(100);
+  it("finds the app files to check", () => {
+    expect(appSourceFiles(join(ROOT, "app")).length).toBeGreaterThan(100);
   });
 
-  it("has no component that imports the Prisma client", () => {
+  it("has no component, page, or server action that imports the Prisma client", () => {
     const offenders = [join(ROOT, "app"), join(ROOT, "components")]
-      .flatMap(componentFiles)
+      .flatMap(appSourceFiles)
       .filter((file) => PRISMA_IMPORT.test(readFileSync(file, "utf8")))
       .map((file) => relative(ROOT, file).replaceAll("\\", "/"));
     expect(offenders).toEqual([]);
