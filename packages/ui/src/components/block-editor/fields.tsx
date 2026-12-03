@@ -34,7 +34,6 @@ const inputStyle = (invalid: boolean, mono: boolean): React.CSSProperties => ({
   lineHeight: 1.5,
   minHeight: 44,
   padding: "10px 12px",
-  outline: "none",
 });
 
 export function Field({
@@ -158,6 +157,7 @@ export function NumberInput({
   min,
   max,
   invalid = false,
+  ariaLabel,
 }: {
   id?: string | undefined;
   value: number | undefined;
@@ -165,11 +165,13 @@ export function NumberInput({
   min?: number | undefined;
   max?: number | undefined;
   invalid?: boolean;
+  ariaLabel?: string | undefined;
 }): React.ReactElement {
   return (
     <input
       id={id}
       type="number"
+      aria-label={ariaLabel}
       value={value === undefined ? "" : String(value)}
       min={min}
       max={max}
@@ -546,6 +548,7 @@ export function RowsInput({
                 ) : column.kind === "number" ? (
                   <NumberInput
                     value={typeof value === "number" ? value : undefined}
+                    ariaLabel={name}
                     onChange={(next) => {
                       update(i, column.key, next);
                     }}
