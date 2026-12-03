@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import matter from "gray-matter";
+import type matter from "gray-matter";
+import { parseSafeMatter } from "./safe-matter";
 import { lessonFileRepository } from "@cyberlearn/db";
 import {
   importLessonMetadataSchema,
@@ -124,7 +125,7 @@ export function readLessonFile(
     // Options, even empty, keep gray-matter from caching the file before it
     // parses it: a frontmatter it could not read would read as empty the
     // next time the page loads.
-    parsed = matter(f.content, {});
+    parsed = parseSafeMatter(f.content);
   } catch (e) {
     return {
       file: f.file,

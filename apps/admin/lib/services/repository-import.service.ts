@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import matter from "gray-matter";
+import { parseSafeMatter } from "./safe-matter";
 import { auditLogRepository, prisma } from "@cyberlearn/db";
 import { AUDIT_ACTION } from "@cyberlearn/db/audit-actions";
 import {
@@ -61,7 +61,7 @@ export type RepositoryImportResult =
 
 function declaredRefCode(content: string): string | null {
   try {
-    const data: unknown = matter(content).data;
+    const data: unknown = parseSafeMatter(content).data;
     if (typeof data === "object" && data !== null && "refCode" in data) {
       return typeof data.refCode === "string" ? data.refCode : null;
     }

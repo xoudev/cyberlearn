@@ -1,4 +1,5 @@
-import matter from "gray-matter";
+import type matter from "gray-matter";
+import { parseSafeMatter } from "./safe-matter";
 import { checkLessonForSave, emDashProblems } from "@cyberlearn/lib/mdx-authoring";
 import { describeLessonMdxProblemAt, placedAfter } from "@cyberlearn/lib/mdx-check";
 import {
@@ -119,7 +120,7 @@ export async function checkLessonFile(fileContent: string): Promise<LessonFileCh
     // Options, even empty, keep gray-matter from caching the file before it
     // parses it: validated a second time, a file whose YAML it could not read
     // came back with an empty frontmatter and other errors than the first.
-    parsed = matter(fileContent, {});
+    parsed = parseSafeMatter(fileContent);
   } catch (e) {
     return { ok: false, errors: [yamlError(e)], warnings: [] };
   }

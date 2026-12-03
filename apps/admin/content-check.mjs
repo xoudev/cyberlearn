@@ -124,10 +124,21 @@ function stripAuthoringMarker(txt) {
   return `${trimmed.replace(MARKER, "").replace(/\s+$/, "")}\n`;
 }
 
+const SAFE_MATTER_OPTIONS = {
+  engines: {
+    js() {
+      throw new Error("Frontmatter JS engine disabled");
+    },
+    javascript() {
+      throw new Error("Frontmatter JS engine disabled");
+    },
+  },
+};
+
 /** The refCode a file claims, whether or not the rest of it is valid. */
 function refCodeOf(raw) {
   try {
-    const { refCode } = matter(raw).data;
+    const { refCode } = matter(raw, SAFE_MATTER_OPTIONS).data;
     return typeof refCode === "string" ? refCode : null;
   } catch {
     return null;

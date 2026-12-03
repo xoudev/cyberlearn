@@ -123,7 +123,7 @@ export const noteShareRepository = {
    * and false of the server.
    */
   async audienceFor(authorId: string): Promise<ShareCandidate[]> {
-    const [classes, friends] = await Promise.all([
+    const [classes, friends, blocks] = await Promise.all([
       prisma.class.findMany({
         where: {
           ...LIVE_CLASS,
@@ -147,11 +147,18 @@ export const noteShareRepository = {
       // own, so "accepted" is decided in one place. A PENDING row is not a
       // friendship and this list does not contain one.
       friendshipRepository.listFriends(authorId),
+      prisma.userBlock.findMany({
+        where: { OR: [{ blockerId: authorId }, { blockedId: authorId }] },
+        select: { blockerId: true, blockedId: true },
+      }),
     ]);
 
-    // Two classes with the same teacher must not offer them twice; the first
-    // class they appear in is the one they are listed under.
+    // Exclude self and mutually blocked accounts from the shareable audience.
     const seen = new Set<string>([authorId]);
+    for (const b of blocks) {
+      seen.add(b.blockerId);
+      seen.add(b.blockedId);
+    }
     const out: ShareCandidate[] = [];
     for (const klass of classes) {
       for (const t of klass.teachers) {
@@ -184,6 +191,58 @@ export const noteShareRepository = {
       });
     }
     return out;
+  },
+
+  /**
+   * Re-screens a proposed title or body edit when the note currently has active shares.
+   * Refuses flagged edits and alerts teachers when the violation targets a person.
+   */
+  async screenSharedEdit(input: {
+    authorId: string;
+    noteId: string;
+    title?: string;
+    content?: string;
+  }): Promise<{ ok: true } | { ok: false; rules: string[] }> {
+    const shareCount = await prisma.noteShare.count({
+      where: { noteId: input.noteId, note: { userId: input.authorId, deletedAt: null } },
+    });
+    if (shareCount === 0) return { ok: true };
+
+    const note = await prisma.note.findFirst({
+      where: { id: input.noteId, userId: input.authorId, deletedAt: null },
+      select: {
+        id: true,
+        title: true,
+        content: true,
+        lesson: { select: { title: true } },
+        user: { select: { displayName: true, username: true } },
+      },
+    });
+    if (!note) return { ok: true };
+
+    const nextTitle = input.title ?? note.title;
+    const nextContent = input.content ?? note.content;
+    const text = [nextTitle.trim(), nextContent].filter(Boolean).join("\n\n");
+    if (text === "") return { ok: true };
+
+    const screen = await moderationRepository.screen({
+      text,
+      surface: UNACTIONED_SURFACE.noteShare,
+      userId: input.authorId,
+    });
+    if (!screen.flagged) return { ok: true };
+
+    const rules = [...new Set(screen.findings.map((f) => f.rule))];
+    if (concernsAPerson(rules)) {
+      await alertTeachersOf({
+        studentId: input.authorId,
+        studentName: personName(note.user),
+        noteTitle: noteDisplayTitle(nextTitle, note.lesson?.title),
+        noteId: note.id,
+        rules,
+      });
+    }
+    return { ok: false, rules };
   },
 
   /** Who currently holds the note, so the author can see it and take it back. */
@@ -270,9 +329,10 @@ export const noteShareRepository = {
     const refused = [...wanted].filter((id) => !allowed.has(id));
     if (targets.length === 0) return { ok: false, reason: "NO_RECIPIENT" };
 
-    // Links are not ordinary in a note handed to a classmate, so they count.
+    // Screen both title and body; links are not ordinary in a shared note.
+    const screenText = [note.title.trim(), note.content].filter(Boolean).join("\n\n");
     const screen = await moderationRepository.screen({
-      text: note.content,
+      text: screenText,
       surface: UNACTIONED_SURFACE.noteShare,
       userId: input.authorId,
     });
