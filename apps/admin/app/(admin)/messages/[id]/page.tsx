@@ -1,6 +1,5 @@
 import React from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { banRepository, messageRepository } from "@cyberlearn/db";
 import { Card, GhostLink, PageHeader, Tag } from "../../_components/admin-ui";
@@ -92,9 +91,9 @@ export default async function ConversationPage({
           conversationId={conversation.id}
           title="Répondre"
         />
-        <p className="a-field-hint">
-          <Link href="/messages">Retour aux messages</Link>
-        </p>
+        <div>
+          <GhostLink href="/messages">Retour aux messages</GhostLink>
+        </div>
       </div>
     </main>
   );

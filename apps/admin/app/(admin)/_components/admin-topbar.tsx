@@ -42,8 +42,10 @@ export function AdminTopbar({
         aria-controls="admin-navigation"
         onClick={toggle}
         className="admin-hamburger"
+        style={{ width: "auto", padding: "0 10px", gap: 6 }}
       >
         <svg
+          aria-hidden="true"
           width="16"
           height="16"
           viewBox="0 0 16 16"
@@ -54,6 +56,7 @@ export function AdminTopbar({
         >
           <path d="M2 4h12M2 8h12M2 12h12" />
         </svg>
+        <span style={{ fontSize: 12, fontWeight: 600 }}>Menu</span>
       </button>
 
       <div className="a-console-identity">
@@ -61,7 +64,7 @@ export function AdminTopbar({
         <span className="a-console-identity-short">ADMIN</span>
       </div>
 
-      <nav className="a-topbar-crumbs" aria-label="Fil d'Ariane">
+      <div className="a-topbar-crumbs" aria-hidden="true">
         <span className="a-topbar-sep">/</span>
         {crumbs.length === 0 ? (
           <b>Console</b>
@@ -73,7 +76,7 @@ export function AdminTopbar({
             </React.Fragment>
           ))
         )}
-      </nav>
+      </div>
 
       <QuickSearch />
 

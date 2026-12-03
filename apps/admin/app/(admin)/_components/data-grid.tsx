@@ -122,6 +122,10 @@ interface ServerGridProps extends CommonProps {
   server: ServerGrid;
   /** Replaces the search box and the facets, for a list whose filters are more than that. */
   toolbar?: React.ReactNode;
+  /** Override filtered detection when a custom toolbar owns the filters. */
+  isFiltered?: boolean;
+  /** Override reset link when a custom toolbar owns the filters. */
+  resetHref?: string;
 }
 
 export function DataGrid(props: ClientGridProps | ServerGridProps): React.JSX.Element {
@@ -180,6 +184,14 @@ function ClientDataGrid({
     setPage(0);
   }
 
+  const isFiltered = query.trim() !== "" || facetValues.some((v) => v !== "all");
+
+  function resetFilters(): void {
+    setQuery("");
+    setFacetValues(facets.map(() => "all"));
+    setPage(0);
+  }
+
   return (
     <section className="a-card">
       <div className="a-toolbar">
@@ -212,7 +224,13 @@ function ClientDataGrid({
           />
         ))}
 
-        <span className="a-toolbar-count">
+        {isFiltered && (
+          <button type="button" className="a-toolbar-reset" onClick={resetFilters}>
+            Réinitialiser
+          </button>
+        )}
+
+        <span className="a-toolbar-count" aria-live="polite">
           {filtered.length}/{rows.length}
         </span>
       </div>
@@ -220,7 +238,19 @@ function ClientDataGrid({
       {banner}
 
       {visible.length === 0 ? (
-        <EmptyState title={emptyTitle} text={emptyText} />
+        isFiltered ? (
+          <EmptyState
+            title="Aucun résultat"
+            text="Rien ne correspond à ces filtres."
+            action={
+              <button type="button" className="a-btn a-btn--ghost a-btn--sm" onClick={resetFilters}>
+                Effacer les filtres
+              </button>
+            }
+          />
+        ) : (
+          <EmptyState title={emptyTitle} text={emptyText} />
+        )
       ) : (
         <GridTable
           columns={columns}
@@ -240,7 +270,7 @@ function ClientDataGrid({
       )}
 
       {pageCount > 1 && (
-        <div className="a-pager">
+        <nav className="a-pager" aria-label="Pagination">
           <span>
             Page {safePage + 1} / {pageCount} · {filtered.length} ligne
             {filtered.length !== 1 ? "s" : ""}
@@ -289,7 +319,7 @@ function ClientDataGrid({
               →
             </button>
           </div>
-        </div>
+        </nav>
       )}
     </section>
   );
@@ -330,6 +360,8 @@ function ServerDataGrid({
   banner,
   server,
   toolbar,
+  isFiltered: isFilteredOverride,
+  resetHref: resetHrefOverride,
 }: ServerGridProps): React.JSX.Element {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -352,12 +384,15 @@ function ServerDataGrid({
   const filterKeys = new Set([...facets.map((facet) => facet.key), "page"]);
   if (searchKey !== null) filterKeys.add(searchKey);
   const filtered =
-    (searchKey !== null && (params[searchKey] ?? "") !== "") ||
-    facets.some((facet) => facet.value !== undefined);
-  const resetHref = gridHref(
-    path,
-    Object.fromEntries(Object.entries(params).filter(([key]) => !filterKeys.has(key))),
-  );
+    isFilteredOverride ??
+    ((searchKey !== null && (params[searchKey] ?? "") !== "") ||
+      facets.some((facet) => facet.value !== undefined));
+  const resetHref =
+    resetHrefOverride ??
+    gridHref(
+      path,
+      Object.fromEntries(Object.entries(params).filter(([key]) => !filterKeys.has(key))),
+    );
 
   return (
     <section className="a-card" aria-busy={pending} data-pending={pending}>
@@ -520,7 +555,9 @@ function ServerSearch({
         aria-label={placeholder}
         maxLength={100}
         onChange={(event) => {
-          setValue(event.target.value);
+          const next = event.target.value;
+          setValue(next);
+          if (next === "" && fromUrl !== "") onSearch("");
         }}
       />
       {/* Without scripts the form submits itself: the other filters ride along. */}
@@ -630,7 +667,7 @@ function GridTable({
         <thead>
           <tr>
             {selection !== undefined && (
-              <th className="a-check-cell">
+              <th scope="col" className="a-check-cell">
                 <Checkbox
                   checked={ids.length > 0 && ticked === ids.length}
                   mixed={ticked > 0 && ticked < ids.length}

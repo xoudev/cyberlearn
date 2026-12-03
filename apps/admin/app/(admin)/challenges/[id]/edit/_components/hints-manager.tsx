@@ -2,9 +2,10 @@
 
 // "use client" justified: inline edit state, useTransition for hint mutations, router.refresh()
 
-import React, { useState, useTransition } from "react";
+import React, { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { notifyResult } from "@/lib/notify";
+import { useAdminConfirmation } from "../../../../_components/admin-confirmation";
 import {
   createHintAction,
   updateHintAction,
@@ -25,6 +26,8 @@ interface Props {
 
 export function HintsManager({ challengeId, hints }: Props): React.ReactElement {
   const router = useRouter();
+  const baseId = useId();
+  const confirm = useAdminConfirmation();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
   const [editXpCost, setEditXpCost] = useState(0);
@@ -63,15 +66,23 @@ export function HintsManager({ challengeId, hints }: Props): React.ReactElement 
     });
   }
 
-  function handleDelete(hintId: string): void {
-    startDelete(async () => {
-      const result = await deleteHintAction(hintId);
-      if (!notifyResult(result, { success: "Indice supprimé.", error: false })) {
-        setOpError(result.error);
+  function handleDelete(hint: Hint): void {
+    void (async () => {
+      if (
+        !(await confirm(
+          `Supprimer l'indice #${String(hint.orderIndex + 1)} ? Cette action est définitive.`,
+        ))
+      )
         return;
-      }
-      router.refresh();
-    });
+      startDelete(async () => {
+        const result = await deleteHintAction(hint.id);
+        if (!notifyResult(result, { success: "Indice supprimé.", error: false })) {
+          setOpError(result.error);
+          return;
+        }
+        router.refresh();
+      });
+    })();
   }
 
   function handleCreate(): void {
@@ -119,14 +130,14 @@ export function HintsManager({ challengeId, hints }: Props): React.ReactElement 
       </div>
 
       {opError !== undefined && (
-        <p className="a-form-error" style={{ marginBottom: 12 }}>
+        <p className="a-form-error" role="alert" style={{ marginBottom: 12 }}>
           {opError}
         </p>
       )}
 
       {hints.length === 0 && !addingNew && (
         <p className="a-field-hint" style={{ margin: "0 0 12px" }}>
-          Aucun indice. Ajoutez-en ci-dessous.
+          Aucun indice. Ajoute-en ci-dessous.
         </p>
       )}
 
@@ -143,10 +154,15 @@ export function HintsManager({ challengeId, hints }: Props): React.ReactElement 
           {editingId === hint.id ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div>
-                <label className="a-label" style={{ display: "block", marginBottom: 6 }}>
+                <label
+                  htmlFor={`${baseId}-edit-content-${hint.id}`}
+                  className="a-label"
+                  style={{ display: "block", marginBottom: 6 }}
+                >
                   Contenu
                 </label>
                 <textarea
+                  id={`${baseId}-edit-content-${hint.id}`}
                   value={editContent}
                   onChange={(e) => {
                     setEditContent(e.target.value);
@@ -157,10 +173,15 @@ export function HintsManager({ challengeId, hints }: Props): React.ReactElement 
               </div>
               <div className="a-fields-grid">
                 <div>
-                  <label className="a-label" style={{ display: "block", marginBottom: 6 }}>
+                  <label
+                    htmlFor={`${baseId}-edit-xp-${hint.id}`}
+                    className="a-label"
+                    style={{ display: "block", marginBottom: 6 }}
+                  >
                     Coût XP
                   </label>
                   <input
+                    id={`${baseId}-edit-xp-${hint.id}`}
                     type="number"
                     min={0}
                     max={1000}
@@ -225,8 +246,9 @@ export function HintsManager({ challengeId, hints }: Props): React.ReactElement 
                 <button
                   type="button"
                   disabled={deletePending}
+                  aria-label={`Supprimer l'indice #${String(hint.orderIndex + 1)}`}
                   onClick={() => {
-                    handleDelete(hint.id);
+                    handleDelete(hint);
                   }}
                   className="a-btn a-btn--danger a-btn--sm"
                   style={{ opacity: deletePending ? 0.5 : 1 }}
@@ -250,10 +272,15 @@ export function HintsManager({ challengeId, hints }: Props): React.ReactElement 
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div>
-              <label className="a-label" style={{ display: "block", marginBottom: 6 }}>
+              <label
+                htmlFor={`${baseId}-new-content`}
+                className="a-label"
+                style={{ display: "block", marginBottom: 6 }}
+              >
                 Contenu de l&apos;indice *
               </label>
               <textarea
+                id={`${baseId}-new-content`}
                 value={newContent}
                 onChange={(e) => {
                   setNewContent(e.target.value);
@@ -265,10 +292,15 @@ export function HintsManager({ challengeId, hints }: Props): React.ReactElement 
             </div>
             <div className="a-fields-grid">
               <div>
-                <label className="a-label" style={{ display: "block", marginBottom: 6 }}>
+                <label
+                  htmlFor={`${baseId}-new-xp`}
+                  className="a-label"
+                  style={{ display: "block", marginBottom: 6 }}
+                >
                   Coût XP
                 </label>
                 <input
+                  id={`${baseId}-new-xp`}
                   type="number"
                   min={0}
                   max={1000}
@@ -280,10 +312,15 @@ export function HintsManager({ challengeId, hints }: Props): React.ReactElement 
                 />
               </div>
               <div>
-                <label className="a-label" style={{ display: "block", marginBottom: 6 }}>
+                <label
+                  htmlFor={`${baseId}-new-order`}
+                  className="a-label"
+                  style={{ display: "block", marginBottom: 6 }}
+                >
                   Ordre d&apos;affichage
                 </label>
                 <input
+                  id={`${baseId}-new-order`}
                   type="number"
                   min={0}
                   value={newOrderIndex}

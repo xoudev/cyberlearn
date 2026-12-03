@@ -1,4 +1,4 @@
-import { LIVE_CLASS_FILTER, prisma } from "@cyberlearn/db";
+import { challengeRepository, classRepository } from "@cyberlearn/db";
 import { DEFAULT_TOURNAMENT_POINTS } from "@cyberlearn/lib/challenges/tournament";
 import type { ChallengeOption, ClassOption } from "./tournament-form";
 
@@ -11,27 +11,8 @@ export async function tournamentOptions(): Promise<{
   challenges: ChallengeOption[];
 }> {
   const [classes, challenges] = await Promise.all([
-    prisma.class.findMany({
-      where: LIVE_CLASS_FILTER,
-      orderBy: [{ promotion: { establishment: { name: "asc" } } }, { name: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        promotion: { select: { name: true, establishment: { select: { name: true } } } },
-      },
-    }),
-    prisma.challenge.findMany({
-      where: { type: { in: ["CTF", "SCRIPT"] } },
-      orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
-      select: {
-        id: true,
-        title: true,
-        refCode: true,
-        type: true,
-        difficulty: true,
-        isActive: true,
-      },
-    }),
+    classRepository.findLiveOptions(),
+    challengeRepository.findTournamentOptions(),
   ]);
   return {
     classes: classes.map((c) => ({

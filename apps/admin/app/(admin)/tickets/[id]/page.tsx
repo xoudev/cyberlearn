@@ -140,33 +140,34 @@ export default async function AdminTicketPage({
       />
 
       <div className="a-split">
-        <div style={{ alignSelf: "start", minWidth: 0 }}>
-          <Card title={TICKET_CARDS.message}>
-            <p
-              style={{
-                margin: 0,
-                padding: 18,
-                fontSize: 14,
-                lineHeight: 1.75,
-                color: "var(--a-fg-2)",
-                whiteSpace: "pre-wrap",
-                overflowWrap: "anywhere",
-              }}
-            >
-              {ticket.message}
-            </p>
+        <div className="a-stack" style={{ alignSelf: "start", minWidth: 0 }}>
+          <Card title={TICKET_CARDS.conversation} pad>
+            <TicketThread
+              ticketId={ticket.id}
+              open={open}
+              requesterName={requester}
+              requesterAvatar={requesterAvatar}
+              openingMessage={ticket.message}
+              openingStamp={format(ticket.createdAt)}
+              messages={ticket.messages.map((m, index) => ({
+                id: m.id,
+                body: m.body,
+                fromStaff: m.fromStaff,
+                stamp: format(m.createdAt),
+                authorName: m.author?.displayName ?? null,
+                authorAvatar: messageAvatar(index),
+              }))}
+            />
           </Card>
 
           {/* The ban an appeal contests, next to what the person wrote about
               it, and lifted from here. */}
           {ticket.appealFor !== null && (
-            <div style={{ marginTop: 18 }}>
-              <AppealedBanCard
-                ticketId={ticket.id}
-                ticketOpen={open}
-                ban={describeAppealedBan(ticket.appealFor, new Date(), format)}
-              />
-            </div>
+            <AppealedBanCard
+              ticketId={ticket.id}
+              ticketOpen={open}
+              ban={describeAppealedBan(ticket.appealFor, new Date(), format)}
+            />
           )}
         </div>
 
@@ -174,7 +175,11 @@ export default async function AdminTicketPage({
           <Card title={TICKET_CARDS.status} pad>
             <div style={{ display: "grid", gap: 13 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                <TicketStatusSelect ticketId={ticket.id} currentStatus={ticket.status} />
+                <TicketStatusSelect
+                  ticketId={ticket.id}
+                  currentStatus={ticket.status}
+                  ticketLabel={ticket.subject}
+                />
                 <span className="a-field-hint">
                   mis à jour le {formatDateTime(ticket.updatedAt)}
                 </span>
@@ -267,25 +272,6 @@ export default async function AdminTicketPage({
           </Card>
         </div>
       </div>
-
-      <Card title={TICKET_CARDS.conversation}>
-        <TicketThread
-          ticketId={ticket.id}
-          open={open}
-          requesterName={requester}
-          requesterAvatar={requesterAvatar}
-          openingMessage={ticket.message}
-          openingStamp={format(ticket.createdAt)}
-          messages={ticket.messages.map((m, index) => ({
-            id: m.id,
-            body: m.body,
-            fromStaff: m.fromStaff,
-            stamp: format(m.createdAt),
-            authorName: m.author?.displayName ?? null,
-            authorAvatar: messageAvatar(index),
-          }))}
-        />
-      </Card>
     </main>
   );
 }

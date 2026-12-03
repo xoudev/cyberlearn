@@ -9,7 +9,9 @@ import {
   type ActionState,
 } from "../../_actions/class-actions";
 import { keepFormInput } from "@/lib/form-input";
+import { notifyResult } from "@/lib/notify";
 import { Card, EmptyState, Tag } from "../../../_components/admin-ui";
+import { useAdminConfirmation } from "../../../_components/admin-confirmation";
 
 /**
  * The school tree, editable.
@@ -86,6 +88,7 @@ function EstablishmentCard({
       action={
         <ArchiveButton
           archived={e.archived}
+          confirmArchive={`Archiver l'établissement « ${e.name} » ? Ses promos et ses classes seront retirées du site jusqu'à sa restauration.`}
           onToggle={(next) => setEstablishmentArchivedAction(e.id, next)}
           labels={{ archive: "Archiver l'établissement", restore: "Restaurer" }}
         />
@@ -194,6 +197,7 @@ function PromotionRow({ promotion: p }: { promotion: StructurePromotion }): Reac
           <Submit pending={pending} label="Enregistrer" state={state} />
           <ArchiveButton
             archived={p.archived}
+            confirmArchive={`Archiver la promo « ${p.name} » ? Ses classes seront retirées du site jusqu'à sa restauration.`}
             onToggle={(next) => setPromotionArchivedAction(p.id, next)}
             labels={{ archive: "Archiver la promo", restore: "Restaurer" }}
           />
@@ -244,31 +248,50 @@ function Submit({
       <button type="submit" disabled={pending} className="a-btn a-btn--primary">
         {pending ? "…" : label}
       </button>
-      {state.error !== undefined && <p className="a-form-error">{state.error}</p>}
-      {state.ok === true && <p className="a-form-notice">Enregistré.</p>}
+      {state.error !== undefined && (
+        <p className="a-form-error" role="alert">
+          {state.error}
+        </p>
+      )}
+      {state.ok === true && (
+        <p className="a-form-notice" role="status">
+          Enregistré.
+        </p>
+      )}
     </>
   );
 }
 
 function ArchiveButton({
   archived,
+  confirmArchive,
   onToggle,
   labels,
 }: {
   archived: boolean;
-  onToggle: (next: boolean) => Promise<{ ok: boolean }>;
+  confirmArchive: string;
+  onToggle: (next: boolean) => Promise<{ ok: boolean; error?: string }>;
   labels: { archive: string; restore: string };
 }): React.ReactElement {
   const [pending, start] = useTransition();
+  const confirm = useAdminConfirmation();
 
   return (
     <button
       type="button"
       disabled={pending}
       onClick={() => {
-        start(async () => {
-          await onToggle(!archived);
-        });
+        void (async () => {
+          const next = !archived;
+          if (next && !(await confirm(confirmArchive))) return;
+          start(async () => {
+            const res = await onToggle(next);
+            notifyResult(res, {
+              success: next ? "Archivé." : "Restauré.",
+              error: "Impossible de modifier l'état d'archivage.",
+            });
+          });
+        })();
       }}
       className={`a-btn a-btn--sm ${archived ? "a-btn--ghost" : "a-btn--danger"}`}
     >

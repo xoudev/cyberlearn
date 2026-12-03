@@ -37,6 +37,7 @@ function HeadRow({ columns }: { columns: readonly GridColumn[] }): React.ReactEl
       {columns.map((column) => (
         <th
           key={column.label}
+          scope="col"
           style={column.align === "right" ? { textAlign: "right" } : undefined}
         >
           {column.label}
@@ -102,7 +103,12 @@ export default async function UsagePage(): Promise<React.ReactElement> {
           actifs entre leur 7e et leur 13e jour, comptés seulement parmi ceux dont cette semaine est
           écoulée.
         </p>
-        <div className="a-table-wrap">
+        <div
+          className="a-table-wrap"
+          role="region"
+          aria-label="Cohortes hebdomadaires"
+          tabIndex={0}
+        >
           <table className="a-table">
             <thead>
               <HeadRow columns={COHORT_COLUMNS} />
@@ -152,7 +158,12 @@ export default async function UsagePage(): Promise<React.ReactElement> {
             Aucune leçon ne perd encore assez de lecteurs pour figurer ici.
           </p>
         ) : (
-          <div className="a-table-wrap">
+          <div
+            className="a-table-wrap"
+            role="region"
+            aria-label="Leçons où les lecteurs s'arrêtent"
+            tabIndex={0}
+          >
             <table className="a-table">
               <thead>
                 <HeadRow columns={STALLED_COLUMNS} />
@@ -165,8 +176,23 @@ export default async function UsagePage(): Promise<React.ReactElement> {
                         <Link href={`/lessons/${lesson.id}`} style={{ fontWeight: 600 }}>
                           {lesson.title}
                         </Link>
-                        <span className="mono" style={{ ...MUTED, fontSize: 11 }}>
-                          {lesson.refCode}
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 10,
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <span className="mono" style={{ ...MUTED, fontSize: 11 }}>
+                            {lesson.refCode}
+                          </span>
+                          <Link
+                            href={`/lessons/${lesson.id}/progress`}
+                            style={{ fontSize: 12, color: "var(--a-accent)" }}
+                          >
+                            Progression
+                          </Link>
                         </span>
                       </span>
                     </td>

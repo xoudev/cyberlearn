@@ -253,7 +253,7 @@
 .a-page-head > div {
   min-width: 0;
 }
-.a-page > .a-card + .a-split {
+.a-page > :is(.a-card, .a-split) + :is(.a-card, .a-split) {
   margin-top: 20px;
 }
 .admin-form-grid-2 > *,
@@ -332,9 +332,6 @@ pre {
   font-size: 13px;
   font-weight: 600;
 }
-.a-quick-trigger {
-  display: none;
-}
 
 @container admin-page (max-width: 850px) {
   .a-page-head {
@@ -358,11 +355,6 @@ pre {
   }
 }
 @media (max-width: 767px) {
-  .a-topbar-search.a-cmd[data-over-bar="true"] {
-    inset: 56px 0 auto;
-    padding: 8px var(--page-gutter);
-    border-bottom: 1px solid var(--a-border-2);
-  }
   .a-console-identity-full {
     display: none;
   }
@@ -374,23 +366,6 @@ pre {
   }
   .a-topbar-account {
     display: none !important;
-  }
-  .a-quick-trigger {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    color: var(--a-fg-2);
-    margin-left: auto;
-  }
-  .a-topbar-search[data-open="true"] {
-    display: flex;
-    position: absolute !important;
-    top: 60px;
-    left: var(--page-gutter);
-    right: var(--page-gutter);
-    max-width: none;
   }
   .a-page-head {
     gap: 16px;

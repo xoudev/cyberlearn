@@ -247,33 +247,56 @@ export default async function AdminUserPage({
         <KpiCard label={USER_DETAIL_KPI_LABELS[3]} value={String(user._count.badges)} tone="info" />
       </div>
 
+      <nav className="a-tabs" aria-label="Sections du compte">
+        <a href="#section-acces" className="a-tab">
+          Accès
+        </a>
+        <a href="#section-profil" className="a-tab">
+          Profil
+        </a>
+        <a href="#section-progression" className="a-tab">
+          Progression
+        </a>
+        <a href="#section-messages" className="a-tab">
+          Messages et sanctions
+        </a>
+        <a href="#section-historique" className="a-tab">
+          Historique
+        </a>
+        <a href="#section-danger" className="a-tab">
+          Zone dangereuse
+        </a>
+      </nav>
+
       <div className="a-split">
         <div className="a-stack" style={{ alignContent: "start" }}>
-          <Card title={USER_CARDS.account} pad>
-            <div className="a-defrow">
-              {/* Read-only here. Changing a role is something you do while
+          <div id="section-acces" style={{ scrollMarginTop: 72 }}>
+            <Card title={USER_CARDS.account} pad>
+              <div className="a-defrow">
+                {/* Read-only here. Changing a role is something you do while
                   scanning a list of people, which is where that control lives. */}
-              <span className="a-defrow-label">Rôle</span>
-              <Tag tone={roleTone(user.role)}>{ROLE_LABEL[user.role]}</Tag>
-            </div>
-            <div className="a-defrow">
-              <span className="a-defrow-label">Inscrit</span>
-              <span className="mono a-field-hint">{formatDate(user.createdAt)}</span>
-            </div>
-            <div className="a-defrow">
-              <span className="a-defrow-label">Dernière activité</span>
-              <span className="mono a-field-hint">{formatDate(user.lastActiveAt)}</span>
-            </div>
-            <div className="a-defrow">
-              <span className="a-defrow-label">Questions et réponses publiées</span>
-              {/* Named here because they are the one thing a deletion does not
+                <span className="a-defrow-label">Rôle</span>
+                <Tag tone={roleTone(user.role)}>{ROLE_LABEL[user.role]}</Tag>
+              </div>
+              <div className="a-defrow">
+                <span className="a-defrow-label">Inscrit</span>
+                <span className="mono a-field-hint">{formatDate(user.createdAt)}</span>
+              </div>
+              <div className="a-defrow">
+                <span className="a-defrow-label">Dernière activité</span>
+                <span className="mono a-field-hint">{formatDate(user.lastActiveAt)}</span>
+              </div>
+              <div className="a-defrow">
+                <span className="a-defrow-label">Questions et réponses publiées</span>
+                {/* Named here because they are the one thing a deletion does not
                   erase - it detaches them. Better read before the button than
                   discovered after it. */}
-              <span className="mono a-field-hint">
-                {user._count.questions + user._count.answers}
-              </span>
-            </div>
-          </Card>
+                <span className="mono a-field-hint">
+                  {user._count.questions + user._count.answers}
+                </span>
+              </div>
+            </Card>
+          </div>
 
           <SignInCard
             userId={user.id}
@@ -301,28 +324,32 @@ export default async function AdminUserPage({
             />
           )}
 
-          <ProfileForm
-            userId={user.id}
-            displayName={user.displayName}
-            username={user.username}
-            bio={user.bio}
-            avatarSrc={avatarSrc}
-            avatarLabel={avatarLabel(user.avatarUrl)}
-            avatarIsUpload={isUploadedAvatar(user.avatarUrl)}
-            hasAvatar={user.avatarUrl !== null}
-          />
+          <div id="section-profil" style={{ scrollMarginTop: 72 }}>
+            <ProfileForm
+              userId={user.id}
+              displayName={user.displayName}
+              username={user.username}
+              bio={user.bio}
+              avatarSrc={avatarSrc}
+              avatarLabel={avatarLabel(user.avatarUrl)}
+              avatarIsUpload={isUploadedAvatar(user.avatarUrl)}
+              hasAvatar={user.avatarUrl !== null}
+            />
+          </div>
 
-          <ProgressPanel
-            userId={user.id}
-            placement={user.placementResult}
-            placementResetAt={placementResetAt}
-            placementWaivers={user._count.skipWaivers}
-            paths={paths}
-            exams={exams}
-            lessons={lessons}
-            lessonCounts={lessonCounts}
-            now={now}
-          />
+          <div id="section-progression" style={{ scrollMarginTop: 72 }}>
+            <ProgressPanel
+              userId={user.id}
+              placement={user.placementResult}
+              placementResetAt={placementResetAt}
+              placementWaivers={user._count.skipWaivers}
+              paths={paths}
+              exams={exams}
+              lessons={lessons}
+              lessonCounts={lessonCounts}
+              now={now}
+            />
+          </div>
 
           {/* The four figures at the top of the page, corrected by hand. */}
           <GamificationPanel
@@ -338,12 +365,14 @@ export default async function AdminUserPage({
         </div>
 
         <div className="a-stack" style={{ alignContent: "start" }}>
-          <MessageForm
-            userId={user.id}
-            name={user.displayName || handle}
-            banned={activeBan !== null}
-            conversationId={teamConversation?.id ?? null}
-          />
+          <div id="section-messages" style={{ scrollMarginTop: 72 }}>
+            <MessageForm
+              userId={user.id}
+              name={user.displayName || handle}
+              banned={activeBan !== null}
+              conversationId={teamConversation?.id ?? null}
+            />
+          </div>
 
           <BanForm userId={user.id} active={activeBan} history={banHistory} />
 
@@ -359,7 +388,9 @@ export default async function AdminUserPage({
             contentHref={authorContentHref(user.id, contentReports.rows, contentGestures.rows)}
           />
 
-          <AuditPanel userId={user.id} rows={auditRows} />
+          <div id="section-historique" style={{ scrollMarginTop: 72 }}>
+            <AuditPanel userId={user.id} rows={auditRows} />
+          </div>
 
           <PreferencesPanel preferences={user.preferences} />
 
@@ -369,8 +400,22 @@ export default async function AdminUserPage({
                 <p className="a-field-hint">Ce compte n&apos;est rattaché à aucune classe.</p>
               </div>
             ) : (
-              <div className="a-table-wrap">
+              <div
+                className="a-table-wrap"
+                role="region"
+                aria-label="Classes du compte"
+                tabIndex={0}
+              >
                 <table className="a-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Classe</th>
+                      <th scope="col">Établissement et promo</th>
+                      <th scope="col" style={{ textAlign: "right" }}>
+                        Rôle
+                      </th>
+                    </tr>
+                  </thead>
                   <tbody>
                     {user.taughtClasses.map((t) => (
                       <tr key={`t-${t.class.id}`}>
@@ -412,7 +457,7 @@ export default async function AdminUserPage({
         </div>
       </div>
 
-      <div className="a-stack" style={{ marginTop: 18 }}>
+      <div id="section-danger" className="a-stack" style={{ marginTop: 18, scrollMarginTop: 72 }}>
         {/* Before the deletion, and with its own confirmation token: the one
             that keeps the account is the one to reach for first. */}
         <ResetProgressForm

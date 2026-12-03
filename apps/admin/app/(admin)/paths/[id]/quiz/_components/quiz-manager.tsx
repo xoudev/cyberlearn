@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import React, { useState, useTransition } from "react";
+import React, { useId, useState, useTransition } from "react";
 import { useAdminConfirmation } from "../../../../_components/admin-confirmation";
 import { notifyResult } from "@/lib/notify";
 import {
@@ -86,17 +86,20 @@ function Field({
 }: {
   label: string;
   hint?: string;
-  children: React.ReactNode;
+  children: (id: string) => React.ReactNode;
 }): React.JSX.Element {
+  const id = useId();
   return (
     <div className="a-field">
-      <label className="a-label">{label}</label>
+      <label className="a-label" htmlFor={id}>
+        {label}
+      </label>
       {hint && (
         <p className="a-field-hint" style={{ margin: 0 }}>
           {hint}
         </p>
       )}
-      {children}
+      {children(id)}
     </div>
   );
 }
@@ -161,27 +164,33 @@ function SettingsForm({
       </h2>
       <div className="admin-form-grid-2" style={{ gap: 18 }}>
         <Field label="Seuil de réussite (%)">
-          <input
-            className="a-input"
-            type="number"
-            min={0}
-            max={100}
-            value={passThreshold}
-            onChange={(e) => {
-              setPassThreshold(Number(e.target.value));
-            }}
-          />
+          {(id) => (
+            <input
+              id={id}
+              className="a-input"
+              type="number"
+              min={0}
+              max={100}
+              value={passThreshold}
+              onChange={(e) => {
+                setPassThreshold(Number(e.target.value));
+              }}
+            />
+          )}
         </Field>
         <Field label="Questions tirées par tentative">
-          <input
-            className="a-input"
-            type="number"
-            min={1}
-            value={questionsToDraw}
-            onChange={(e) => {
-              setQuestionsToDraw(Number(e.target.value));
-            }}
-          />
+          {(id) => (
+            <input
+              id={id}
+              className="a-input"
+              type="number"
+              min={1}
+              value={questionsToDraw}
+              onChange={(e) => {
+                setQuestionsToDraw(Number(e.target.value));
+              }}
+            />
+          )}
         </Field>
       </div>
 
@@ -202,13 +211,13 @@ function SettingsForm({
       {!isActive && (
         <p style={warnStyle}>
           {
-            "⚠️ Désactivé : plus aucun quiz requis ; le certificat sera émis dès que toutes les leçons sont complétées."
+            "Désactivé : plus aucun quiz requis ; le certificat sera émis dès que toutes les leçons sont complétées."
           }
         </p>
       )}
       {notReady && (
         <p style={warnStyle}>
-          {`⚠️ Quiz « non prêt » : ${String(questionsToDraw)} questions tirées mais seulement ${String(activeCount)} active(s). Les apprenants verront une erreur tant que le pool est insuffisant.`}
+          {`Quiz « non prêt » : ${String(questionsToDraw)} questions tirées mais seulement ${String(activeCount)} active(s). Les apprenants verront une erreur tant que le pool est insuffisant.`}
         </p>
       )}
 
@@ -223,7 +232,11 @@ function SettingsForm({
           {pending ? "Enregistrement…" : quiz ? "Mettre à jour" : "Créer le quiz"}
         </button>
       </div>
-      {error && <p style={errorStyle}>{error}</p>}
+      {error && (
+        <p style={errorStyle} role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -453,20 +466,23 @@ function QuestionForm({
       </h2>
 
       <Field label="Question">
-        <textarea
-          className="a-textarea"
-          style={{ minHeight: 56 }}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-          }}
-        />
+        {(id) => (
+          <textarea
+            id={id}
+            className="a-textarea"
+            style={{ minHeight: 56 }}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+            }}
+          />
+        )}
       </Field>
 
       <div style={{ marginTop: 16 }}>
-        <label className="a-label" style={{ display: "block", marginBottom: 7 }}>
+        <span className="a-label" style={{ display: "block", marginBottom: 7 }}>
           Options (la bonne réponse est cochée)
-        </label>
+        </span>
         {options.map((o, i) => (
           <div key={i} style={{ display: "flex", gap: 8, marginBottom: 8, alignItems: "center" }}>
             <input
@@ -476,6 +492,7 @@ function QuestionForm({
               onChange={() => {
                 setCorrectOptionId(o.id);
               }}
+              aria-label={`Marquer l'option ${String(i + 1)} comme bonne réponse`}
               title="Bonne réponse"
               style={{ accentColor: "var(--a-accent)", width: 16, height: 16, flexShrink: 0 }}
             />
@@ -483,6 +500,7 @@ function QuestionForm({
               className="a-input"
               style={{ width: 70, flexShrink: 0, fontFamily: "var(--font-mono)" }}
               placeholder="id"
+              aria-label={`Identifiant de l'option ${String(i + 1)}`}
               value={o.id}
               onChange={(e) => {
                 setOpt(i, { id: e.target.value });
@@ -491,6 +509,7 @@ function QuestionForm({
             <input
               className="a-input"
               placeholder="Texte de l'option"
+              aria-label={`Texte de l'option ${String(i + 1)}`}
               value={o.text}
               onChange={(e) => {
                 setOpt(i, { text: e.target.value });
@@ -500,6 +519,7 @@ function QuestionForm({
               <button
                 type="button"
                 className="a-btn a-btn--danger a-btn--sm"
+                aria-label={`Supprimer l'option ${String(i + 1)}`}
                 onClick={() => {
                   removeOpt(i);
                 }}
@@ -516,15 +536,18 @@ function QuestionForm({
 
       <div className="admin-form-grid-2" style={{ gap: 18, marginTop: 16 }}>
         <Field label="Ordre">
-          <input
-            className="a-input"
-            type="number"
-            min={0}
-            value={orderIndex}
-            onChange={(e) => {
-              setOrderIndex(Number(e.target.value));
-            }}
-          />
+          {(id) => (
+            <input
+              id={id}
+              className="a-input"
+              type="number"
+              min={0}
+              value={orderIndex}
+              onChange={(e) => {
+                setOrderIndex(Number(e.target.value));
+              }}
+            />
+          )}
         </Field>
         <label style={{ ...CHECK_ROW_STYLE, alignSelf: "end" }}>
           <input
@@ -541,13 +564,16 @@ function QuestionForm({
 
       <div style={{ marginTop: 16 }}>
         <Field label="Explication (affichée après soumission, optionnel)">
-          <textarea
-            className="a-textarea"
-            value={explanation}
-            onChange={(e) => {
-              setExplanation(e.target.value);
-            }}
-          />
+          {(id) => (
+            <textarea
+              id={id}
+              className="a-textarea"
+              value={explanation}
+              onChange={(e) => {
+                setExplanation(e.target.value);
+              }}
+            />
+          )}
         </Field>
       </div>
 
@@ -565,7 +591,11 @@ function QuestionForm({
           Annuler
         </button>
       </div>
-      {error && <p style={errorStyle}>{error}</p>}
+      {error && (
+        <p style={errorStyle} role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

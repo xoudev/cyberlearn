@@ -85,6 +85,25 @@
   outline-offset: 2px;
 }
 
+.a-skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 16px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  background: var(--a-accent);
+  color: var(--a-ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+}
+.a-skip-link:focus {
+  top: 12px;
+}
+
 /* ─── Topbar ───────────────────────────────────────────────── */
 
 .a-topbar {
@@ -153,7 +172,7 @@
   margin-left: auto;
   flex-shrink: 0;
   background: transparent;
-  border: 1px solid var(--a-border);
+  border: 1px solid var(--a-border-2);
   color: var(--a-fg-2);
   cursor: pointer;
 }
@@ -203,12 +222,12 @@
   flex-shrink: 0;
   min-height: 44px;
   padding: 0 6px;
-  border: 1px solid var(--a-border);
+  border: 1px solid var(--a-border-2);
   background: var(--a-surface-2);
   transition: border-color 140ms ease;
 }
 .a-topbar-account:hover {
-  border-color: var(--a-border-2);
+  border-color: var(--a-muted);
 }
 .a-topbar-account .admin-navbar-handle {
   font-family: var(--font-mono);
@@ -232,6 +251,11 @@
   color: var(--a-muted);
   font-family: var(--font-sans);
   font-size: 13px;
+}
+.a-topbar-search-box:focus-within {
+  border-color: var(--a-accent);
+  outline: 2px solid var(--a-accent);
+  outline-offset: 2px;
 }
 .a-topbar-search-box input {
   flex: 1;
@@ -953,8 +977,13 @@
   height: 44px;
   padding: 0 12px;
   background: var(--a-surface-2);
-  border: 1px solid var(--a-border);
+  border: 1px solid var(--a-border-2);
   color: var(--a-muted);
+}
+.a-search:focus-within {
+  border-color: var(--a-accent);
+  outline: 2px solid var(--a-accent);
+  outline-offset: 2px;
 }
 .a-search input {
   flex: 1;
@@ -1000,8 +1029,6 @@
   border-collapse: collapse;
 }
 .a-table th {
-  position: sticky;
-  top: 0;
   text-align: left;
   padding: 10px 16px;
   font-family: var(--font-sans);
@@ -1011,7 +1038,6 @@
   background: var(--a-surface-2);
   border-bottom: 1px solid var(--a-border);
   white-space: nowrap;
-  z-index: 1;
 }
 /* A sortable header is a button inside the cell: it takes the focus and
    answers the keyboard, and the cell carries aria-sort. It wears the header's
@@ -1111,7 +1137,7 @@
   align-items: center;
   justify-content: center;
   padding: 0 9px;
-  border: 1px solid var(--a-border);
+  border: 1px solid var(--a-border-2);
   background: transparent;
   color: var(--a-muted);
   font-family: var(--font-sans);
@@ -1298,7 +1324,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
+  min-height: 44px;
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 400;
@@ -1381,6 +1407,12 @@
   padding: 13px 18px;
   border-bottom: 1px solid var(--a-border);
 }
+.a-feed-item--sentry {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.a-feed-item--sentry:hover {
+  background: var(--a-hover);
+}
 .a-feed-item:last-child {
   border-bottom: none;
 }
@@ -1451,6 +1483,14 @@
 .a-meter {
   display: grid;
   gap: 6px;
+  min-height: 44px;
+  align-content: center;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  transition: background 120ms ease;
+}
+a.a-meter:hover {
+  background: var(--a-hover);
 }
 .a-meter-track {
   display: block;
@@ -1599,7 +1639,6 @@
   background: var(--a-surface-2);
   color: var(--a-fg);
   padding: 0 13px;
-  outline: none;
   font-family: var(--font-sans);
   font-size: 13px;
   transition: border-color 140ms ease;
@@ -1622,7 +1661,6 @@
   background: var(--a-surface-2);
   color: var(--a-fg);
   padding: 11px 13px;
-  outline: none;
   resize: vertical;
   font-family: var(--font-sans);
   font-size: 13px;
@@ -1654,11 +1692,16 @@
 .a-input-reveal {
   position: absolute;
   top: 50%;
-  right: 10px;
+  right: 2px;
   transform: translateY(-50%);
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 0;
   background: transparent;
-  padding: 6px;
+  padding: 0 10px;
   color: var(--a-muted);
   cursor: pointer;
   font-family: var(--font-sans);
@@ -2292,6 +2335,11 @@
   border: 1px solid var(--a-border);
   background: var(--a-surface);
 }
+@media (max-width: 767px) {
+  .a-studio-bar {
+    position: static;
+  }
+}
 .a-studio-state {
   font-family: var(--font-sans);
   font-size: 13px;
@@ -2462,12 +2510,17 @@
 }
 .a-lesson-affix:focus-within {
   border-color: var(--a-accent);
+  outline: 2px solid var(--a-accent);
+  outline-offset: 2px;
 }
 .a-lesson-affix > .a-input {
   flex: 1;
   min-width: 0;
   border: 0;
   background: transparent;
+}
+.a-lesson-affix > .a-input:focus-visible {
+  outline: none;
 }
 .a-lesson-affix > span {
   display: grid;

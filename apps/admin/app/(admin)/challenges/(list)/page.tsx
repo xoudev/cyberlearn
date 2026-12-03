@@ -12,8 +12,8 @@ import { requireAdminPage } from "@/lib/auth";
 export const metadata: Metadata = { title: "Challenges" };
 
 const DIFF_META: Record<string, { tone: Tone; label: string }> = {
-  BEGINNER: { tone: "success", label: "Facile" },
-  INTERMEDIATE: { tone: "info", label: "Inter" },
+  BEGINNER: { tone: "success", label: "Débutant" },
+  INTERMEDIATE: { tone: "info", label: "Intermédiaire" },
   ADVANCED: { tone: "warning", label: "Avancé" },
   EXPERT: { tone: "danger", label: "Expert" },
 };
@@ -89,7 +89,7 @@ export default async function AdminChallengesPage(): Promise<React.ReactElement>
           +{String(c.xpReward)}
         </b>,
         String(c._count.progress),
-        <ActiveToggle key="a" challengeId={c.id} isActive={c.isActive} />,
+        <ActiveToggle key="a" challengeId={c.id} challengeTitle={c.title} isActive={c.isActive} />,
         <Link key="e" href={`/challenges/${c.id}/edit`} className="a-btn a-btn--ghost a-btn--sm">
           Éditer
         </Link>,

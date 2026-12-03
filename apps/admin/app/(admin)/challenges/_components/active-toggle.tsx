@@ -6,9 +6,11 @@ import { setChallengeActiveAction } from "../_actions/challenge-admin-actions";
 
 export function ActiveToggle({
   challengeId,
+  challengeTitle,
   isActive,
 }: {
   challengeId: string;
+  challengeTitle?: string;
   isActive: boolean;
 }): React.JSX.Element {
   const [isPending, startTransition] = useTransition();
@@ -35,6 +37,14 @@ export function ActiveToggle({
   return (
     <button
       type="button"
+      aria-pressed={optimisticActive}
+      aria-label={
+        challengeTitle !== undefined
+          ? `${optimisticActive ? "Désactiver" : "Activer"} le challenge « ${challengeTitle} »`
+          : optimisticActive
+            ? "Désactiver le challenge"
+            : "Activer le challenge"
+      }
       title={optimisticActive ? "Désactiver le challenge" : "Activer le challenge"}
       disabled={isPending}
       onClick={handleToggle}

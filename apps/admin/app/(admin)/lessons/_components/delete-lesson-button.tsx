@@ -87,8 +87,8 @@ export function DeleteLessonButton({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          width: 28,
-          height: 28,
+          width: 44,
+          height: 44,
           background:
             hov && !disabled
               ? "color-mix(in srgb, var(--a-danger) 8%, transparent)"
