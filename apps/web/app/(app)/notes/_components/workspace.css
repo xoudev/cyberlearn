@@ -14,7 +14,7 @@
   --nw-raised: #191c22;
   --nw-ink: #f4f2ed;
   --nw-muted: #aaa79f;
-  --nw-dim: #6f727a;
+  --nw-dim: #9497a0;
   --nw-danger: #ff929b;
   color: var(--nw-ink);
   font-family: var(--font-interface), sans-serif;
@@ -82,12 +82,12 @@
   cursor: default;
 }
 .nw-btn--primary {
-  color: var(--cosmetic-accent-ink, #0b0c0e);
+  color: #0b0c0e;
   background: var(--cosmetic-accent);
   border-color: var(--cosmetic-accent);
 }
 .nw-btn--primary:hover:not(:disabled) {
-  color: var(--cosmetic-accent-ink, #0b0c0e);
+  color: #0b0c0e;
   background: var(--cosmetic-accent-hover);
   border-color: var(--cosmetic-accent-hover);
 }
@@ -139,10 +139,13 @@
     sans-serif;
   cursor: pointer;
 }
-.nw-menu__pop button:hover,
+.nw-menu__pop button:hover {
+  background: var(--nw-raised);
+}
 .nw-menu__pop button:focus-visible {
   background: var(--nw-raised);
-  outline: none;
+  outline: 2px solid var(--cosmetic-accent-hover);
+  outline-offset: -2px;
 }
 
 /* ── Grid ───────────────────────────────────────────────────────────────── */
@@ -906,11 +909,14 @@
     sans-serif;
   cursor: pointer;
 }
-.nw-picker li > button:hover:not(:disabled),
+.nw-picker li > button:hover:not(:disabled) {
+  background: #191c22;
+  border-color: #74767d;
+}
 .nw-picker li > button:focus-visible {
   background: #191c22;
-  border-color: #44454a;
-  outline: none;
+  outline: 2px solid var(--cosmetic-accent-hover);
+  outline-offset: -2px;
 }
 .nw-picker li > button:disabled {
   opacity: 0.45;
@@ -1078,6 +1084,27 @@
   }
   .nw-tree__more {
     opacity: 1;
+  }
+  .nw-tree__add,
+  .nw-btn--quiet,
+  .nw-tree__row,
+  .nw-picker li > button {
+    min-height: 44px;
+  }
+  .nw-tree__add {
+    min-width: 44px;
+  }
+}
+
+@media (pointer: coarse) {
+  .nw-tree__add,
+  .nw-btn--quiet,
+  .nw-tree__row,
+  .nw-picker li > button {
+    min-height: 44px;
+  }
+  .nw-tree__add {
+    min-width: 44px;
   }
 }
 

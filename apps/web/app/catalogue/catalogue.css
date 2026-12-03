@@ -1,5 +1,6 @@
 .public-catalogue {
   min-height: 100vh;
+  min-height: 100dvh;
   color: #f4f2ed;
   background: #0b0c0e;
 }

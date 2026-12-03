@@ -143,7 +143,7 @@ export default async function ProfilePage(): Promise<React.ReactElement> {
           <dt>Série actuelle</dt>
           <dd>
             {user.streakDays}
-            <span> jours</span>
+            <span>{user.streakDays > 1 ? " jours" : " jour"}</span>
           </dd>
         </div>
         <div>

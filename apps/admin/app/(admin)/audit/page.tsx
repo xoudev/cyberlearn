@@ -118,23 +118,37 @@ export default async function AdminAuditPage({
           )}
         </span>,
         metaStr ? (
-          <span
-            key="m"
-            className="mono"
-            title={metaStr}
-            style={{
-              display: "inline-block",
-              maxWidth: 240,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-              fontSize: 10.5,
-              color: "var(--a-muted)",
-              verticalAlign: "middle",
-            }}
-          >
-            {metaStr}
-          </span>
+          <details key="m" style={{ maxWidth: 280 }}>
+            <summary
+              className="mono"
+              style={{
+                cursor: "pointer",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                fontSize: 10.5,
+                color: "var(--a-muted)",
+              }}
+            >
+              {metaStr}
+            </summary>
+            <pre
+              className="mono"
+              style={{
+                margin: "6px 0 0",
+                padding: "8px 10px",
+                background: "var(--a-bg)",
+                border: "1px solid var(--a-border)",
+                fontSize: 10.5,
+                lineHeight: 1.5,
+                color: "var(--a-fg-2)",
+                whiteSpace: "pre-wrap",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {JSON.stringify(log.metadata, null, 2)}
+            </pre>
+          </details>
         ) : (
           <span key="m" style={{ color: "var(--a-muted)" }}>
             Aucun détail
@@ -185,6 +199,8 @@ export default async function AdminAuditPage({
           defaultSort: { key: "date", dir: "desc" },
           searchKey: null,
         }}
+        isFiltered={Object.keys(search).some((k) => k !== "page" && k !== "sort")}
+        resetHref="/audit"
         toolbar={<AuditFilters params={search} actions={actions} />}
         emptyTitle="Aucune entrée"
         emptyText="Le journal ne contient rien pour ces critères."

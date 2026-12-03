@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import React from "react";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readGlobalsCss } from "@/test/css";
 import { stubMatchMedia } from "@/test/match-media";
 import { LESSON_TOOLBAR_HEIGHT, NAVBAR_HEIGHT } from "@/lib/chrome";
 
@@ -140,7 +139,7 @@ describe("where the reader is", () => {
   });
 
   it("gives its buttons 44px at every width, which the bar holds as it is", () => {
-    const css = readFileSync(path.resolve(__dirname, "../../../../../globals.css"), "utf8");
+    const css = readGlobalsCss();
     const rule = /\n\.lesson-toolbar__btn \{[^}]*?\sheight: (\d+)px;\s*min-width: (\d+)px;/.exec(
       css,
     );

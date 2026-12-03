@@ -5,8 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import {
   auditLogRepository,
-  LIVE_CLASS_FILTER,
-  prisma,
+  challengeRepository,
+  classRepository,
   tournamentRepository,
   type Prisma,
 } from "@cyberlearn/db";
@@ -121,11 +121,10 @@ function readWindow(
 /** Why these classes and challenges cannot make a tournament, or null. */
 async function compositionProblem(composition: Composition): Promise<string | null> {
   const [classes, challenges] = await Promise.all([
-    prisma.class.count({ where: { id: { in: composition.classIds }, ...LIVE_CLASS_FILTER } }),
-    prisma.challenge.findMany({
-      where: { id: { in: composition.challenges.map((c) => c.challengeId) } },
-      select: { title: true, type: true, flag: true, machine: true },
-    }),
+    classRepository.countLiveByIds(composition.classIds),
+    challengeRepository.findForTournamentValidation(
+      composition.challenges.map((c) => c.challengeId),
+    ),
   ]);
   if (classes !== composition.classIds.length) {
     return "Une des classes n'existe plus, ou a été archivée.";

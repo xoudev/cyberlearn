@@ -4,7 +4,7 @@
 .msg-fab {
   position: fixed;
   right: 20px;
-  bottom: 20px;
+  bottom: max(20px, env(safe-area-inset-bottom));
   /* Under the cookie notice (45), which must stay answerable while it shows:
      the button comes back into view once it is acknowledged. */
   z-index: 40;
@@ -96,8 +96,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   background: transparent;
   border: none;
   color: var(--color-text-secondary);
@@ -107,12 +107,22 @@
   color: var(--color-text-primary);
   background: var(--color-bg-overlay);
 }
+.msg-icon-btn:focus-visible,
+.msg-tab:focus-visible,
+.msg-btn:focus-visible,
+.msg-send:focus-visible,
+.msg-link-btn:focus-visible,
+.msg-menu button:focus-visible {
+  outline: 2px solid var(--cosmetic-accent-hover);
+  outline-offset: 2px;
+}
 
 .msg-tabs {
   display: flex;
   border-bottom: 1px solid var(--color-border-subtle);
 }
 .msg-tab {
+  min-height: 40px;
   padding: 10px 14px;
   background: transparent;
   border: none;
@@ -438,4 +448,33 @@
   padding: 10px 14px;
   border-top: 1px solid var(--color-border-subtle);
   text-align: center;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .msg-icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .msg-tab,
+  .msg-btn,
+  .msg-send,
+  .msg-menu button {
+    min-height: 44px;
+  }
+  .msg-send {
+    width: 44px;
+    height: 44px;
+  }
+  .msg-link-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 6px;
+  }
+  .msg-compose textarea,
+  .msg-search input,
+  .msg-report select,
+  .msg-report textarea {
+    font-size: 16px;
+  }
 }

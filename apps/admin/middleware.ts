@@ -63,14 +63,20 @@ function buildSecurityHeaders(nonce: string): Record<string, string> {
   const frameSrc = ["'self'", siteOrigin(), isVercelPreview ? "https://vercel.live" : null]
     .filter((origin): origin is string => origin !== null)
     .join(" ");
+  const sbOrigin = supabaseOrigin();
+  const sbHttp = sbOrigin ?? "https://*.supabase.co";
+  const sbWs = sbOrigin
+    ? isDev
+      ? sbOrigin.replace(/^http/, "ws")
+      : `wss://${sbOrigin.replace(/^https?:\/\//, "")}`
+    : "wss://*.supabase.co";
   const imgSrc = [
     "'self'",
     "data:",
     "blob:",
-    "https://*.supabase.co",
+    sbHttp,
     "https://avatars.githubusercontent.com",
     siteOrigin(),
-    supabaseOrigin(),
   ]
     .filter(
       (origin, index, all): origin is string => origin !== null && all.indexOf(origin) === index,
@@ -86,8 +92,8 @@ function buildSecurityHeaders(nonce: string): Record<string, string> {
       `img-src ${imgSrc}${vercelLive.img}`,
       `font-src 'self' data:${vercelLive.font}`,
       isDev
-        ? `connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:* http://localhost:* https://cdn.jsdelivr.net https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io${vercelLive.connect}`
-        : `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io${vercelLive.connect}`,
+        ? `connect-src 'self' ${sbHttp} ${sbWs} ws://localhost:* http://localhost:* https://cdn.jsdelivr.net https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io${vercelLive.connect}`
+        : `connect-src 'self' ${sbHttp} ${sbWs} https://cdn.jsdelivr.net https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io${vercelLive.connect}`,
       `frame-src ${frameSrc}`,
       "worker-src 'self' blob:",
       "object-src 'none'",

@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { auditLogRepository, prisma } from "@cyberlearn/db";
+import { auditLogRepository, badgeRepository, type Prisma } from "@cyberlearn/db";
 import { AUDIT_ACTION } from "@cyberlearn/db/audit-actions";
 import { requireAdminAction } from "@/lib/auth";
 import { withSavedNotice } from "@/lib/saved-notice";
@@ -176,22 +176,17 @@ export async function createBadgeAction(
   }
 
   try {
-    const badge = await prisma.badge.create({
-      data: {
-        refCode: parsed.data.refCode,
-        name: parsed.data.name,
-        description: parsed.data.description,
-        iconUrl: parsed.data.iconUrl,
-        // SAFETY: Zod enum values match Prisma enum values exactly
-        rarity: parsed.data.rarity,
-        criterionType: parsed.data.criterionType,
-        // SAFETY: validated by per-type builder above
-        criterionData: criterionData as Parameters<
-          typeof prisma.badge.create
-        >[0]["data"]["criterionData"],
-        xpReward: parsed.data.xpReward,
-        isActive: true,
-      },
+    const badge = await badgeRepository.createForConsole({
+      refCode: parsed.data.refCode,
+      name: parsed.data.name,
+      description: parsed.data.description,
+      iconUrl: parsed.data.iconUrl,
+      rarity: parsed.data.rarity,
+      criterionType: parsed.data.criterionType,
+      // SAFETY: validated by per-type builder above
+      criterionData: criterionData as Prisma.InputJsonValue,
+      xpReward: parsed.data.xpReward,
+      isActive: true,
     });
 
     await auditLogRepository.record({
@@ -211,8 +206,6 @@ export async function createBadgeAction(
 
   redirect(withSavedNotice("/badges", "created"));
 }
-
-// ── Update ─────────────────────────────────────────────────────────────────────
 
 export async function updateBadgeAction(
   _prev: BadgeFormState,
@@ -247,21 +240,15 @@ export async function updateBadgeAction(
   }
 
   try {
-    await prisma.badge.update({
-      where: { id: id.data },
-      data: {
-        name: parsed.data.name,
-        description: parsed.data.description,
-        iconUrl: parsed.data.iconUrl,
-        // SAFETY: Zod enum values match Prisma enum values exactly
-        rarity: parsed.data.rarity,
-        criterionType: parsed.data.criterionType,
-        // SAFETY: validated by per-type builder above; NonNullable strips the optional undefined
-        criterionData: criterionData as NonNullable<
-          Parameters<typeof prisma.badge.update>[0]["data"]["criterionData"]
-        >,
-        xpReward: parsed.data.xpReward,
-      },
+    await badgeRepository.updateForConsole(id.data, {
+      name: parsed.data.name,
+      description: parsed.data.description,
+      iconUrl: parsed.data.iconUrl,
+      rarity: parsed.data.rarity,
+      criterionType: parsed.data.criterionType,
+      // SAFETY: validated by per-type builder above
+      criterionData: criterionData as Prisma.InputJsonValue,
+      xpReward: parsed.data.xpReward,
     });
 
     await auditLogRepository.record({
@@ -280,40 +267,16 @@ export async function updateBadgeAction(
   redirect(withSavedNotice("/badges"));
 }
 
-// ── Toggle active ──────────────────────────────────────────────────────────────
-
 export async function toggleBadgeActiveAction(formData: FormData): Promise<void> {
   const admin = await requireAdminAction();
 
   const id = z.guid().safeParse(formData.get("id"));
   if (!id.success) return;
 
-  const badge = await prisma.badge.findUnique({
-    where: { id: id.data },
-    select: { isActive: true },
-  });
-  if (!badge) return;
-
-  // Logged like every other change to a badge: switching one off stops it
-  // being awarded, and the log is where the next person looks for who did.
-  const isActive = !badge.isActive;
-  await prisma.$transaction(async (tx) => {
-    await tx.badge.update({ where: { id: id.data }, data: { isActive } });
-    await auditLogRepository.record(
-      {
-        actorId: admin.id,
-        action: AUDIT_ACTION.badge.activeUpdate,
-        targetType: "Badge",
-        targetId: id.data,
-        metadata: { isActive },
-      },
-      tx,
-    );
-  });
+  const toggled = await badgeRepository.toggleActiveWithAudit(id.data, admin.id);
+  if (!toggled) return;
   revalidatePath("/badges");
 }
-
-// ── Delete ─────────────────────────────────────────────────────────────────────
 
 export async function deleteBadgeAction(formData: FormData): Promise<void> {
   const admin = await requireAdminAction();
@@ -321,33 +284,16 @@ export async function deleteBadgeAction(formData: FormData): Promise<void> {
   const id = z.guid().safeParse(formData.get("id"));
   if (!id.success) return;
 
-  const badge = await prisma.badge.findUnique({
-    where: { id: id.data },
-    select: { name: true, _count: { select: { userBadges: true } } },
-  });
+  const outcome = await badgeRepository.deleteIfUnusedWithAudit(id.data, admin.id);
   // Already deleted, from another tab: back to the list.
-  if (!badge) redirect("/badges");
+  if (outcome === "NOT_FOUND") redirect("/badges");
 
   // Refuse deletion if users have already earned it - deactivate instead.
   // The page is read again, and says why the button went.
-  if (badge._count.userBadges > 0) {
+  if (outcome === "IN_USE") {
     revalidatePath(`/badges/${id.data}/edit`);
     return;
   }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.badge.delete({ where: { id: id.data } });
-    await auditLogRepository.record(
-      {
-        actorId: admin.id,
-        action: AUDIT_ACTION.badge.delete,
-        targetType: "Badge",
-        targetId: id.data,
-        metadata: { name: badge.name },
-      },
-      tx,
-    );
-  });
 
   revalidatePath("/badges");
   // Back to the list: the edit page re-rendered by the revalidation found no

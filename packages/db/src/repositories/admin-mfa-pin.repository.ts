@@ -8,6 +8,21 @@ import { prisma } from "../prisma.js";
  */
 export const adminMfaPinRepository = {
   /**
+   * Read-only comparison against existing pins (never writes rows).
+   * Used by /mfa/changed before AAL2 is confirmed.
+   */
+  async inspect(userId: string, verifiedFactorIds: readonly string[]): Promise<MfaPinVerdict> {
+    const pinned = await prisma.adminMfaPin.findMany({
+      where: { userId },
+      select: { factorId: true },
+    });
+    return mfaPinVerdict(
+      pinned.map((p) => p.factorId),
+      verifiedFactorIds,
+    );
+  },
+
+  /**
    * Compares the account's verified factors with its pins, and pins them when
    * there are none yet. "changed" closes the console.
    */

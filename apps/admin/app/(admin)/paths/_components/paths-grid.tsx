@@ -95,6 +95,7 @@ export function PathsGrid({
         <StatusBadge
           key="s"
           entityId={p.id}
+          entityLabel={p.title}
           currentStatus={p.status}
           action={updatePathStatusAction}
         />,
@@ -113,7 +114,7 @@ export function PathsGrid({
             pathId={p.id}
             pathTitle={p.title}
             disabled={p.status === "PUBLISHED"}
-            disabledReason="Archivez le parcours avant de le supprimer"
+            disabledReason="Archive le parcours avant de le supprimer"
           />
         </span>,
       ],

@@ -72,7 +72,7 @@ export function RoleSelect({
         }}
         value={currentRole}
         disabled={isPending}
-        aria-label="Rôle de l'utilisateur"
+        aria-label={`Rôle de ${handle}`}
         options={ROLE_ORDER.map((r) => ({
           value: r,
           label: ROLE_LABEL[r],

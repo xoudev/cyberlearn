@@ -31,30 +31,50 @@ import {
 } from "@/app/(app)/_actions/friend-actions";
 
 // Keyed on the enum rather than on string: a new NotificationType now fails to
-// compile until it has an icon, instead of reaching the panel with a blank
-// where the glyph goes.
-const TYPE_ICON: Record<NotificationType, string> = {
-  LEVEL_UP: "⬆",
-  BADGE_EARNED: "🏅",
-  PATH_COMPLETED: "✓",
-  CERTIFICATE_ISSUED: "📜",
-  REVIEW_REMINDER: "⏰",
-  ANNOUNCEMENT: "📣",
-  TICKET_UPDATE: "🎫",
-  CLASS_ENROLLED: "🎓",
-  LESSON_ASSIGNED: "📌",
-  PATH_ASSIGNED: "⌁",
-  NOTE_SHARED: "📝",
-  MODERATION_ALERT: "🛡",
-  FORUM_REPLY: "💬",
-  // Drawn rather than typed - see FriendGlyph below.
+// compile until it has a glyph, instead of reaching the panel with a blank
+// where the mark goes. Every glyph is a crisp 16x16 monochrome SVG matching the
+// square Bastion aesthetic rather than OS-dependent colour emojis.
+const TYPE_GLYPH_PATH: Record<NotificationType, string> = {
+  LEVEL_UP: "M8 2.5v11M4 6.5 8 2.5l4 4",
+  BADGE_EARNED: "M4 2.5h8v5.5L8 10.5 4 8V2.5ZM6 10.5v3l2-1 2 1v-3",
+  PATH_COMPLETED: "M3 8.5 6.5 12 13 4.5",
+  CERTIFICATE_ISSUED: "M3 3h10v10H3V3Zm2.5 3h5m-5 2.5h5m-5 2.5h3",
+  REVIEW_REMINDER: "M8 4v4l2.5 1.5M3 8a5 5 0 1 0 10 0 5 5 0 0 0-10 0Z",
+  ANNOUNCEMENT: "M3 6.5h3l5-3v9l-5-3H3v-3Zm2 3v3.5",
+  TICKET_UPDATE: "M2.5 4.5h11v7h-11v-7Zm0 1.5 5.5 3.5 5.5-3.5",
+  CLASS_ENROLLED: "M2 6.5 8 3.5l6 3-6 3-6-3Zm2 1.5v3.5l4 2 4-2V8",
+  LESSON_ASSIGNED: "M4 2.5h8v11H4v-11Zm2 3h4m-4 2.5h4m-4 2.5h2.5",
+  PATH_ASSIGNED: "M3 4h4v3H3V4Zm6 5h4v3H9V9ZM7 5.5h2v5",
+  NOTE_SHARED: "M3 3h10v10H3V3Zm3 3.5h4m-4 3h4",
+  MODERATION_ALERT: "M8 2.5 13 4.5v4c0 3-2.2 4.8-5 5.5-2.8-.7-5-2.5-5-5.5v-4l5-2Z",
+  FORUM_REPLY: "M2.5 3.5h11v7.5H7l-3.5 2.5V11H2.5V3.5Z",
+  // Drawn with FriendGlyph below.
   FRIEND_REQUEST: "",
   FRIEND_ACCEPTED: "",
-  DUEL_INVITE: "⚔",
-  DUEL_RESULT: "🏁",
-  TOURNAMENT_ANNOUNCED: "🏆",
-  CERTIFICATE_REVOKED: "🚫",
+  DUEL_INVITE: "M3 13 13 3m-4 0h4v4M3 3l4 4m2 2 4 4",
+  DUEL_RESULT: "M3.5 2.5v11m0-10h8l-1.5 3 1.5 3h-8",
+  TOURNAMENT_ANNOUNCED: "M4 3h8v3.5a4 4 0 0 1-8 0V3Zm4 7.5V13m-2.5 0h5",
+  CERTIFICATE_REVOKED: "M3 3h10v10H3V3Zm2.5 2.5 5 5m0-5-5 5",
 };
+
+function NotificationGlyph({ type }: { type: NotificationType }): React.JSX.Element {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      aria-hidden="true"
+      data-notif-icon={type}
+    >
+      <path d={TYPE_GLYPH_PATH[type]} />
+    </svg>
+  );
+}
 
 /** The two types that get a drawn mark instead of a character. */
 const FRIEND_TYPES = new Set<NotificationType>(["FRIEND_REQUEST", "FRIEND_ACCEPTED"]);
@@ -627,9 +647,6 @@ function NoticeRow({
   const isUnread = !item.readAt;
   const href =
     item.actionUrl ?? (!full && item.type === "ANNOUNCEMENT" ? NOTIFICATIONS_PAGE : null);
-  // No fallback: the record is exhaustive over the enum, so there is no type
-  // that can arrive here without an icon.
-  const icon = TYPE_ICON[item.type];
   // The unit follows the gap, as in the app: it used to be minutes whatever
   // the gap, so last week read "il y a 10 080 minutes". A row pushed by
   // Realtime carries the date as a string, which the helper reads too.
@@ -666,14 +683,19 @@ function NoticeRow({
             height: 32,
             background: "#191c22",
             border: `1px solid ${isUnread ? "var(--cosmetic-accent)" : "#303137"}`,
+            color:
+              item.type === "CERTIFICATE_REVOKED" || item.type === "MODERATION_ALERT"
+                ? "var(--color-state-danger)"
+                : isUnread
+                  ? "var(--cosmetic-accent)"
+                  : "#c2bfb8",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            fontSize: 14,
             flexShrink: 0,
           }}
         >
-          {icon}
+          <NotificationGlyph type={item.type} />
         </span>
       )}
 

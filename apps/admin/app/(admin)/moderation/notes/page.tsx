@@ -7,7 +7,7 @@ import {
 } from "@cyberlearn/lib/notes/report-reasons";
 import { EmptyState, GhostLink, PageHeader, Tag, UserAvatar } from "../../_components/admin-ui";
 import { NOTES_HEADER } from "../_components/moderation-head";
-import { resolveNoteReportsAction } from "./actions";
+import { ResolveNoteActions } from "./_components/resolve-note-actions";
 
 import { requireAdminPage } from "@/lib/auth";
 import { resolveAvatarSrcs } from "@/lib/avatar";
@@ -53,28 +53,17 @@ function ReportedNoteCard({
             </Tag>
           </div>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <form action={resolveNoteReportsAction}>
-            <input type="hidden" name="noteId" value={note.noteId} />
-            <input type="hidden" name="outcome" value="UNSHARED" />
-            <button type="submit" className="a-btn a-btn--danger a-btn--sm">
-              Retirer de tous les partages
-            </button>
-          </form>
-          <form action={resolveNoteReportsAction}>
-            <input type="hidden" name="noteId" value={note.noteId} />
-            <input type="hidden" name="outcome" value="DISMISSED" />
-            <button type="submit" className="a-btn a-btn--ghost a-btn--sm">
-              Classer sans suite
-            </button>
-          </form>
-        </div>
+        <ResolveNoteActions
+          noteId={note.noteId}
+          noteTitle={note.title}
+          shareCount={note.shareCount}
+        />
       </div>
       <div className="a-card-pad a-report-body">
         {/* Plain text on purpose: the note is read as written, not rendered. */}
         <pre
           className="a-report-quiz"
-          style={{ whiteSpace: "pre-wrap", fontFamily: "var(--font-body)", margin: 0 }}
+          style={{ whiteSpace: "pre-wrap", fontFamily: "var(--font-sans)", margin: 0 }}
         >
           {note.content.trim() === "" ? "(note vide)" : note.content}
         </pre>

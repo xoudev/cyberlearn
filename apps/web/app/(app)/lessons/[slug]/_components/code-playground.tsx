@@ -14,95 +14,13 @@ import {
 } from "./python-status";
 import "./lesson-practice.css";
 import { LAB_LABEL_SIZE, LAB_MONO_SIZE } from "./lab-text";
-
-const WORKER_TIMEOUT_MS = 10_000;
-
-interface RunResult {
-  output: string;
-  error: string | null;
-  hint?: string | null;
-}
-
-// ── Worker singleton cache per language ────────────────────────────────────────
-// Python is not here: it goes through the page's Python runtime
-// (lib/python/runtime.ts), shared with the challenges, which knows when
-// Python is still starting and can restart it.
-
-let jsWorker: Worker | null = null;
-let cWorker: Worker | null = null;
-let asmWorker: Worker | null = null;
-
-type Language = "python" | "javascript" | "c" | "asm";
-type WorkerLanguage = Exclude<Language, "python">;
-
-function getWorker(language: WorkerLanguage): Worker {
-  switch (language) {
-    case "javascript":
-      jsWorker ??= new Worker("/workers/js-runner.js");
-      return jsWorker;
-    case "c":
-      cWorker ??= new Worker("/workers/cpp-runner.js");
-      return cWorker;
-    case "asm":
-      // SAFETY: new URL() is resolved by webpack at build time for worker bundling
-      asmWorker ??= new Worker(new URL("../_workers/asm.worker.ts", import.meta.url));
-      return asmWorker;
-    default: {
-      const _exhaustive: never = language;
-      throw new Error(`Unhandled language: ${String(_exhaustive)}`);
-    }
-  }
-}
-
-function invalidateWorker(language: WorkerLanguage): void {
-  switch (language) {
-    case "javascript":
-      jsWorker = null;
-      break;
-    case "c":
-      cWorker = null;
-      break;
-    case "asm":
-      asmWorker = null;
-      break;
-    default: {
-      // Exhaustiveness check - compile error if a new Language member is added without handling it here
-      const _exhaustive: never = language;
-      throw new Error(`Unhandled language: ${String(_exhaustive)}`);
-    }
-  }
-}
-
-// ── Execution ──────────────────────────────────────────────────────────────────
-
-function runInWorker(language: WorkerLanguage, code: string): Promise<RunResult> {
-  return new Promise((resolve) => {
-    const id = Math.random().toString(36).slice(2);
-    const worker = getWorker(language);
-    let timedOut = false;
-
-    const handler = (e: MessageEvent<{ id: string; output: string; error: string | null }>) => {
-      if (e.data.id !== id) return;
-      if (timedOut) return;
-      clearTimeout(timer);
-      worker.removeEventListener("message", handler);
-      resolve({ output: e.data.output, error: e.data.error });
-    };
-
-    const timer = setTimeout(() => {
-      timedOut = true;
-      worker.removeEventListener("message", handler);
-      worker.terminate();
-      invalidateWorker(language);
-      resolve({ output: "", error: "Timeout : exécution interrompue après 10 secondes." });
-    }, WORKER_TIMEOUT_MS);
-
-    worker.addEventListener("message", handler);
-    worker.postMessage({ id, code });
-  });
-}
-
-// ── Component ──────────────────────────────────────────────────────────────────
+import {
+  cleanError,
+  normalizeOutput,
+  runInWorker,
+  type PlaygroundLanguage as Language,
+  type RunResult,
+} from "./playground-runner";
 
 // MDX wraps text children in React elements (<p>, etc.) instead of passing
 // raw strings. This helper extracts all text leaf nodes so both prop styles work.
@@ -246,8 +164,8 @@ export function CodePlayground({
   const STATUS_COLOR: Record<typeof runStatus, string> = {
     ready: "var(--cosmetic-accent)",
     loading: "var(--color-warning)",
-    success: "var(--cosmetic-accent)",
-    error: "var(--color-category-cybersec)",
+    success: "var(--color-state-success)",
+    error: "var(--color-state-danger)",
   };
   const statusColor = STATUS_COLOR[runStatus];
 
@@ -365,6 +283,7 @@ export function CodePlayground({
           />
         ) : (
           <textarea
+            aria-label={`Éditeur de code ${language}`}
             value={code}
             onChange={(e) => {
               setCode(e.target.value);
@@ -520,6 +439,8 @@ export function CodePlayground({
       {/* Output area */}
       {result !== null && (
         <div
+          role="status"
+          aria-live="polite"
           style={{
             borderTop: "1px solid var(--color-border-subtle)",
             background: "var(--color-bg-base)",
@@ -553,14 +474,14 @@ export function CodePlayground({
                 <div key={i} style={{ display: "flex", gap: 8 }}>
                   <span
                     style={{
-                      color: "var(--color-category-cybersec)",
+                      color: "var(--color-state-danger)",
                       flexShrink: 0,
                       userSelect: "none",
                     }}
                   >
                     !!!
                   </span>
-                  <span style={{ color: "var(--color-category-cybersec)" }}>{line}</span>
+                  <span style={{ color: "var(--color-state-danger)" }}>{line}</span>
                 </div>
               ))}
           {result.error && <ErrorHint hint={result.hint} />}
@@ -592,31 +513,6 @@ export function CodePlayground({
           Sortie attendue : <b style={{ color: "var(--color-text-muted)" }}>{expectedOutput}</b>
         </div>
       )}
-
-      <style>{`
-        @keyframes spin  { to { transform: rotate(360deg); } }
-        @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.4; } }
-      `}</style>
     </div>
   );
-}
-
-function normalizeOutput(s: string): string {
-  return s.trim().replace(/\r\n/g, "\n");
-}
-
-/**
- * Strips internal call stack frames so learners only see their own lines.
- *
- * Python arrives clean: the harness (public/workers/py-harness.js) keeps the
- * learner's frames only. JS: drops `at eval` / `at <anonymous>` frames.
- */
-function cleanError(error: string, lang: Language): string {
-  if (lang === "python") return error.trim();
-  const cleaned = error
-    .split("\n")
-    .filter((l) => !/^\s+at (eval|<anonymous>|Function)/.test(l))
-    .join("\n")
-    .trim();
-  return cleaned || error;
 }

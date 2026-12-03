@@ -320,7 +320,6 @@ export function MultiSelect({
               color: C.fg,
               fontFamily: C.font,
               fontSize: 14,
-              outline: "none",
             }}
           />
           <ul
@@ -453,7 +452,7 @@ export function MultiSelect({
                 close(true);
               }}
               style={{
-                minHeight: 36,
+                minHeight: 44,
                 padding: "0 14px",
                 background: "transparent",
                 border: `1px solid ${C.border}`,
@@ -514,8 +513,8 @@ export function MultiSelect({
                   style={{
                     display: "grid",
                     placeItems: "center",
-                    width: 28,
-                    height: 28,
+                    minWidth: 44,
+                    minHeight: 44,
                     padding: 0,
                     background: "transparent",
                     border: 0,

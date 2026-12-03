@@ -5,6 +5,7 @@
 
 import React, { useState, useTransition } from "react";
 import type { UserRole } from "@cyberlearn/db";
+import { useUnsavedChangesGuard } from "@cyberlearn/ui/lesson-studio";
 import { ANNOUNCEMENT_LIMITS, audienceLabel, type AnnouncementInput } from "@/lib/announcement";
 import { ROLE_LABEL, ROLES } from "@/lib/roles";
 import { Card } from "../../_components/admin-ui";
@@ -76,6 +77,10 @@ export function AnnouncementForm({
   const [stage, setStage] = useState<Stage>({ step: "edit" });
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  useUnsavedChangesGuard(
+    (title.trim() !== "" || body.trim() !== "") && stage.step !== "sent",
+    "L'annonce en cours de rédaction n'a pas encore été envoyée. Quitter cette page ?",
+  );
 
   const classNames = new Map(classes.map((c) => [c.id, c.name]));
   const schools = new Map<string, AnnouncementClassOption[]>();

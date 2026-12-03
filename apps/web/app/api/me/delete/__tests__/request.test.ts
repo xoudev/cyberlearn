@@ -13,33 +13,32 @@ vi.stubEnv("IP_SALT", "delete-request-test-salt-that-is-at-least-32-chars");
 
 // ── Hoisted mocks ─────────────────────────────────────────────────────────────
 
-const { mockPrisma, mockSupabase, mockCheckDeletion, mockRequestDeletion } = vi.hoisted(() => {
-  const mockPrisma = {
-    user: { findUnique: vi.fn() },
-  };
-  const mockSupabase = { auth: { getUser: vi.fn() } };
-  const mockCheckDeletion = vi.fn();
-  const mockRequestDeletion = vi.fn();
-  return { mockPrisma, mockSupabase, mockCheckDeletion, mockRequestDeletion };
-});
+const { mockFindDeletionContact, mockSupabase, mockCheckDeletion, mockRequestDeletion } =
+  vi.hoisted(() => {
+    const mockFindDeletionContact = vi.fn();
+    const mockSupabase = { auth: { getUser: vi.fn() } };
+    const mockCheckDeletion = vi.fn();
+    const mockRequestDeletion = vi.fn();
+    return { mockFindDeletionContact, mockSupabase, mockCheckDeletion, mockRequestDeletion };
+  });
 
-vi.mock("@cyberlearn/db", () => ({ prisma: mockPrisma }));
+vi.mock("@cyberlearn/db", () => ({
+  userRepository: { findDeletionContact: mockFindDeletionContact },
+}));
 vi.mock("@/lib/supabase/server", () => ({
   getSupabaseServerClient: vi.fn().mockResolvedValue(mockSupabase),
 }));
 vi.mock("@/lib/rate-limit", () => ({
   checkAccountDeletionRequest: mockCheckDeletion,
+  extractClientIp: (h: { get: (k: string) => string | null }) =>
+    h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown",
 }));
 vi.mock("@/lib/rgpd/request-deletion", () => ({
   requestDeletion: mockRequestDeletion,
 }));
 
-// ── Import after mocks ────────────────────────────────────────────────────────
-
 const { NextRequest } = await import("next/server");
 const { POST } = await import("../request/route");
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
 
 const MOCK_USER_ID = randomUUID();
 const EXPIRES_AT = new Date(Date.now() + 3_600_000);
@@ -57,12 +56,10 @@ function makeRequest(): InstanceType<typeof NextRequest> {
   return new NextRequest("http://localhost/api/me/delete/request", { method: "POST" });
 }
 
-// ── Setup ─────────────────────────────────────────────────────────────────────
-
 beforeEach(() => {
   mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: MOCK_USER_ID } } });
   mockCheckDeletion.mockResolvedValue(PASS);
-  mockPrisma.user.findUnique.mockResolvedValue({
+  mockFindDeletionContact.mockResolvedValue({
     email: "user@example.com",
     displayName: "Alice",
   });
@@ -72,8 +69,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.clearAllMocks();
 });
-
-// ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe("POST /api/me/delete/request - auth", () => {
   it("returns 401 when user is not authenticated", async () => {
@@ -108,7 +103,7 @@ describe("POST /api/me/delete/request - rate limit", () => {
 
 describe("POST /api/me/delete/request - user not found", () => {
   it("returns 404 when DB user does not exist", async () => {
-    mockPrisma.user.findUnique.mockResolvedValueOnce(null);
+    mockFindDeletionContact.mockResolvedValueOnce(null);
     const res = await POST(makeRequest());
     expect(res.status).toBe(404);
     const body: unknown = await res.json();

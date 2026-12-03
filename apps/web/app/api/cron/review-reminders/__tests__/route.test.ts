@@ -22,8 +22,10 @@ const m = vi.hoisted(() => ({
 
 vi.mock("@/lib/cron-auth", () => ({ isAuthorizedCron: m.isAuthorizedCron }));
 vi.mock("@cyberlearn/db", () => ({
-  prisma: { notification: { findMany: m.findMany } },
-  notificationRepository: { create: m.create },
+  notificationRepository: {
+    create: m.create,
+    findRemindedUsersSince: m.findMany,
+  },
   reviewCardRepository: { findReminders: m.findReminders },
 }));
 vi.mock("@cyberlearn/lib/logger", () => ({
@@ -100,7 +102,7 @@ describe("GET /api/cron/review-reminders", () => {
 
   it("skips somebody already reminded today", async () => {
     m.findReminders.mockResolvedValue(["u1"]);
-    m.findMany.mockResolvedValue([{ userId: "u1" }]);
+    m.findMany.mockResolvedValue(["u1"]);
 
     const res = await GET(request());
 

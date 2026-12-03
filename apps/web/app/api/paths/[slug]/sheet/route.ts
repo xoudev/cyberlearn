@@ -1,5 +1,8 @@
 import { z } from "zod";
+import { banRepository } from "@cyberlearn/db";
 import { sheetFileName } from "@cyberlearn/lib/paths/sheet";
+import { needsMfaStep } from "@/lib/auth/password-flow";
+import { checkModuleSheetPdf } from "@/lib/rate-limit";
 import { loadSheet } from "@/lib/sheets/load";
 import { renderSheetPdf } from "@/lib/sheets/render";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
@@ -23,6 +26,18 @@ export async function GET(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return new Response(null, { status: 404 });
+  if (needsMfaStep(await supabase.auth.mfa.getAuthenticatorAssuranceLevel())) {
+    return new Response(null, { status: 404 });
+  }
+  if (await banRepository.findActive(user.id)) return new Response(null, { status: 404 });
+
+  const limit = await checkModuleSheetPdf(user.id);
+  if (!limit.success) {
+    return new Response(null, {
+      status: 429,
+      headers: { "Retry-After": String(limit.retryAfterSeconds) },
+    });
+  }
 
   const parsed = query.safeParse({ module: new URL(request.url).searchParams.get("module") });
   if (!parsed.success) return new Response(null, { status: 404 });

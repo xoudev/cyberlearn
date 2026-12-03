@@ -2,7 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { classRepository, lessonsVisibleTo, prisma } from "@cyberlearn/db";
+import {
+  auditLogRepository,
+  classRepository,
+  lessonRepository,
+  userRepository,
+} from "@cyberlearn/db";
 import { requireRequestUser } from "@/lib/auth";
 import { announceAssignedWork } from "@/lib/classes/work-assigned-notice";
 
@@ -56,9 +61,7 @@ function parseLessonIds(raw: FormDataEntryValue | null): string[] | null {
  * not entitled to it.
  */
 async function allLessonsVisible(userId: string, lessonIds: string[]): Promise<boolean> {
-  const count = await prisma.lesson.count({
-    where: { id: { in: lessonIds }, ...lessonsVisibleTo(userId) },
-  });
+  const count = await lessonRepository.countVisibleByIds(userId, lessonIds);
   return count === lessonIds.length;
 }
 
@@ -93,30 +96,28 @@ export async function createClassPathAction(
     lessonIds,
   });
 
-  await prisma.auditLog.create({
-    data: {
-      actorId: user.id,
-      action: "class.path.create",
-      targetType: "Path",
-      targetId: created.id,
-      metadata: { classId, title: parsed.data.title, lessons: lessonIds.length },
-    },
+  await auditLogRepository.recordEvent({
+    actorId: user.id,
+    action: "class.path.create",
+    targetType: "Path",
+    targetId: created.id,
+    metadata: { classId, title: parsed.data.title, lessons: lessonIds.length },
   });
 
   // A path published to a class is work being handed to them, so it is told the
   // same way an assigned lesson is. No deadline: a path is a route rather than
   // a task with a date, and the lessons inside it can still be set one by one.
-  const [klass, teacher] = await Promise.all([
-    prisma.class.findUnique({ where: { id: classId }, select: { name: true } }),
-    prisma.user.findUnique({ where: { id: user.id }, select: { displayName: true } }),
+  const [className, teacherName] = await Promise.all([
+    classRepository.findNameById(classId),
+    userRepository.findDisplayName(user.id),
   ]);
   await announceAssignedWork({
     classId,
-    className: klass?.name ?? "ta classe",
+    className: className ?? "ta classe",
     kind: "path",
     workTitle: parsed.data.title,
     workPath: `/paths/${created.slug}`,
-    teacherName: teacher?.displayName ?? "Ton professeur",
+    teacherName: teacherName ?? "Ton professeur",
     dueAt: null,
     instructions: null,
   });
@@ -161,14 +162,12 @@ export async function deleteClassPathAction(pathId: string): Promise<{ ok: boole
   if (!(await classRepository.canEditClassPath(user.id, pathId))) return { ok: false };
 
   await classRepository.deleteClassPath(pathId);
-  await prisma.auditLog.create({
-    data: {
-      actorId: user.id,
-      action: "class.path.delete",
-      targetType: "Path",
-      targetId: pathId,
-      metadata: {},
-    },
+  await auditLogRepository.recordEvent({
+    actorId: user.id,
+    action: "class.path.delete",
+    targetType: "Path",
+    targetId: pathId,
+    metadata: {},
   });
 
   revalidatePath("/my-class");

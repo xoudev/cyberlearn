@@ -127,9 +127,11 @@ async function storeCoverBytes(
     return { error: "Échec de l'envoi de l'image. Réessaie." };
   }
 
-  // Best-effort cleanup of the previous uploaded cover (ignore failures).
+  const VALID_COVER_KEY = /^[0-9a-f-]{36}\.(jpg|png|webp)$/i;
+
+  // Best-effort cleanup of the previous uploaded cover (only strictly valid storage keys).
   const previousKey = uploadedCoverKey(previousCover);
-  if (previousKey && previousKey !== key) {
+  if (previousKey && previousKey !== key && VALID_COVER_KEY.test(previousKey)) {
     await admin.storage.from(LESSON_COVER_BUCKET).remove([previousKey]);
   }
 
@@ -158,13 +160,54 @@ function isPrivateIpv4(ip: string): boolean {
 }
 
 function isPrivateIpv6(ip: string): boolean {
-  const v = ip.toLowerCase();
+  const v = ip.replace(/^\[|\]$/g, "").toLowerCase();
   if (v === "::1" || v === "::") return true; // loopback / unspecified
-  if (v.startsWith("fe80")) return true; // link-local
-  if (v.startsWith("fc") || v.startsWith("fd")) return true; // unique local
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v); // IPv4-mapped
-  if (mapped?.[1]) return isPrivateIpv4(mapped[1]);
+  if (/^fe[89ab][0-9a-f]/.test(v)) return true; // link-local fe80::/10
+  if (v.startsWith("fc") || v.startsWith("fd")) return true; // unique local fc00::/7
+  if (v.startsWith("ff")) return true; // multicast ff00::/8
+  if (v.startsWith("64:ff9b:") || v.startsWith("100::")) return true; // NAT64 / discard
+  const mappedDotted = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v);
+  if (mappedDotted?.[1]) return isPrivateIpv4(mappedDotted[1]);
+  const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(v);
+  if (mappedHex?.[1] && mappedHex[2]) {
+    const hi = parseInt(mappedHex[1], 16);
+    const lo = parseInt(mappedHex[2], 16);
+    const dotted = `${String((hi >> 8) & 255)}.${String(hi & 255)}.${String((lo >> 8) & 255)}.${String(lo & 255)}`;
+    return isPrivateIpv4(dotted);
+  }
   return false;
+}
+
+/** Reads a response body up to `maxBytes` chunks, aborting immediately if exceeded. */
+async function readBoundedBytes(resp: Response, maxBytes: number): Promise<Uint8Array | null> {
+  if (!resp.body) {
+    const buf = new Uint8Array(await resp.arrayBuffer());
+    return buf.byteLength <= maxBytes ? buf : null;
+  }
+  const reader = resp.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
 }
 
 /**
@@ -180,7 +223,7 @@ async function validatePublicHttpsUrl(raw: string): Promise<{ url?: URL; error?:
   }
   if (url.protocol !== "https:") return { error: "Le lien doit commencer par https://." };
 
-  const host = url.hostname;
+  const host = url.hostname.replace(/^\[|\]$/g, "");
   const literal = isIP(host);
   if (literal === 4) {
     if (isPrivateIpv4(host)) return { error: "Ce lien pointe vers une adresse interne." };
@@ -238,11 +281,11 @@ export async function importLessonCoverFromUrl(
     return { error: "Image trop lourde (4 Mo maximum)." };
   }
 
-  const bytes = new Uint8Array(await resp.arrayBuffer());
-  if (bytes.byteLength === 0) return { error: "Le lien ne pointe pas vers une image." };
-  if (bytes.byteLength > COVER_UPLOAD_MAX_BYTES) {
+  const bytes = await readBoundedBytes(resp, COVER_UPLOAD_MAX_BYTES);
+  if (bytes === null) {
     return { error: "Image trop lourde (4 Mo maximum)." };
   }
+  if (bytes.byteLength === 0) return { error: "Le lien ne pointe pas vers une image." };
 
   const sniffed = sniffImageMime(bytes);
   if (!sniffed) {

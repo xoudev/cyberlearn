@@ -78,6 +78,7 @@ export function lessonGridRows(lessons: readonly ConsoleLessonRow[]): GridRowBas
         <StatusBadge
           key={`s:${lesson.status}`}
           entityId={lesson.id}
+          entityLabel={lesson.title}
           currentStatus={lesson.status}
           action={updateLessonStatusAction}
         />,
@@ -88,7 +89,7 @@ export function lessonGridRows(lessons: readonly ConsoleLessonRow[]): GridRowBas
           disabled={lesson.status === "PUBLISHED" || lesson._count.pathLessons > 0}
           disabledReason={
             lesson.status === "PUBLISHED"
-              ? "Archivez la leçon avant de la supprimer"
+              ? "Archive la leçon avant de la supprimer"
               : "Cette leçon appartient à un parcours"
           }
         />,

@@ -374,22 +374,30 @@ export function LessonStudio({
 
   const changeStatus = (next: string): void => {
     if (!isContentStatus(next) || next === lessonStatus) return;
-    const previous = lessonStatus;
-    setLessonStatus(next);
-    startTask(async () => {
-      const result = await updateLessonStatusAction(lessonId, next);
-      const label = CONTENT_STATUS_OPTIONS.find((option) => option.value === next)?.label ?? next;
-      if (
-        notifyResult(result, {
-          success: `Statut mis à jour : ${label.toLowerCase()}.`,
-          error: "Le statut n'a pas pu être changé.",
-        })
-      ) {
-        router.refresh();
-      } else {
-        setLessonStatus(previous);
+    void (async () => {
+      if (lessonStatus === "PUBLISHED" && next === "ARCHIVED") {
+        const ok = await confirm(
+          "Archiver cette leçon publiée ? Elle ne sera plus visible par les apprenants tant qu'elle reste archivée.",
+        );
+        if (!ok) return;
       }
-    });
+      const previous = lessonStatus;
+      setLessonStatus(next);
+      startTask(async () => {
+        const result = await updateLessonStatusAction(lessonId, next);
+        const label = CONTENT_STATUS_OPTIONS.find((option) => option.value === next)?.label ?? next;
+        if (
+          notifyResult(result, {
+            success: `Statut mis à jour : ${label.toLowerCase()}.`,
+            error: "Le statut n'a pas pu être changé.",
+          })
+        ) {
+          router.refresh();
+        } else {
+          setLessonStatus(previous);
+        }
+      });
+    })();
   };
 
   const changed = !sameContent(fields, state.published);

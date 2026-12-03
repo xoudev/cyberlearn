@@ -25,7 +25,12 @@ import {
   hasRecoveryGrant,
 } from "@/lib/auth/recovery-grant";
 import { verifyCurrentPassword } from "@/lib/auth/verify-password";
-import { allowAuthAttempt, recordSignInFailure, type AuthAction } from "@/lib/rate-limit";
+import {
+  allowAuthAttempt,
+  checkPasswordChange,
+  recordSignInFailure,
+  type AuthAction,
+} from "@/lib/rate-limit";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { TURNSTILE_REFUSED, clientIp, passesTurnstile } from "@/lib/turnstile";
 import type { AuthActionState } from "./auth-action-state";
@@ -130,6 +135,8 @@ export async function signInWithPassword(
   }
 
   try {
+    // Drop any lingering recovery grant cookie from a prior account on this browser.
+    (await cookies()).delete(RECOVERY_GRANT_COOKIE);
     const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     const redirectTo = await resolveUserPostSignInRoute(
       assurance,
@@ -375,11 +382,19 @@ export async function updatePassword(
     };
   }
 
+  const rateLimit = await checkPasswordChange(user.id);
+  if (!rateLimit.success) {
+    return {
+      status: "error",
+      message: "Trop de tentatives. Réessaie dans 15 minutes.",
+      redirectTo: null,
+    };
+  }
+
   // Re-authentication. Skipping the current password is legitimate only right
-  // after an emailed recovery link (marked by /auth/confirm); otherwise a
-  // stolen session would be enough to lock the owner out for good.
+  // after an emailed recovery link (signed & bound to user.id by /auth/confirm).
   const cookieStore = await cookies();
-  const granted = hasRecoveryGrant(cookieStore);
+  const granted = hasRecoveryGrant(cookieStore, user.id);
 
   if (!granted) {
     // The reset form has no field for the current password - it is the one

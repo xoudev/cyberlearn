@@ -235,17 +235,21 @@ export function Select({
     const shut = (): void => {
       close(false);
     };
+    const onScroll = (event: Event): void => {
+      if (event.target instanceof Node && listRef.current?.contains(event.target) === true) return;
+      close(false);
+    };
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target as Node;
       if (triggerRef.current?.contains(target) === true) return;
       if (listRef.current?.contains(target) === true) return;
       close(false);
     };
-    window.addEventListener("scroll", shut, true);
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", shut);
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => {
-      window.removeEventListener("scroll", shut, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", shut);
       document.removeEventListener("pointerdown", onPointerDown, true);
     };

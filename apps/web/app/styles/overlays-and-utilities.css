@@ -1,0 +1,1079 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   Dashboard: the parcours lead, and the progression band
+   The parcours used to be section 07 of 07, under the trophies and the raw
+   figures. They now lead, and the leading one carries the reader's own
+   progress through it rather than a poster's statistics. Quests and the streak
+   calendar, previously two stacked sections of their own, sit side by side.
+   ══════════════════════════════════════════════════════════════════════════ */
+/* ══════════════════════════════════════════════════════════════════════════
+   Global search panel (navbar)
+   The box used to be a GET form onto /lessons; it now opens a grouped result
+   list. Hover and keyboard highlight share one class so the mouse and the
+   arrows cannot disagree about which row is selected.
+   ══════════════════════════════════════════════════════════════════════════ */
+.gs-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: min(70vh, 460px);
+  overflow-y: auto;
+  padding: 0;
+  background: #121418;
+  border: 1px solid #303137;
+  box-shadow: 0 12px 30px #0006;
+  font-family: var(--font-interface), sans-serif;
+  z-index: 60;
+}
+.gs-group-label {
+  padding: 12px 14px 6px;
+  font:
+    600 12px var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #aaa79f;
+}
+.gs-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 14px 6px 12px;
+  background: transparent;
+  border: 0;
+  border-left: 2px solid transparent;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+.gs-row--active {
+  background: #191c22;
+  border-left-color: var(--cosmetic-accent);
+}
+.gs-row-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border: 1px solid #303137;
+}
+.gs-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.gs-row-title {
+  font-family: var(--font-interface), sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f4f2ed;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gs-row-sub {
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  color: #aaa79f;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gs-row-meta {
+  flex-shrink: 0;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  color: #aaa79f;
+}
+.gs-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 13px;
+  color: #aaa79f;
+}
+.gs-empty-action {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 12px;
+  background: transparent;
+  border: 1px solid #74767d;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f4f2ed;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+.gs-empty-action:hover {
+  border-color: var(--cosmetic-accent);
+  background: #191c22;
+}
+.gs-footer {
+  display: flex;
+  gap: 14px;
+  padding: 8px 14px;
+  border-top: 1px solid #303137;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  color: #aaa79f;
+}
+
+/* ─── Wrapped, while it is shut ───────────────────────────────────────────── */
+/* A locked door with no sign on it reads as something broken, so the closed
+   page is a page rather than an error. */
+
+.wr-closed {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 14px;
+  padding-top: clamp(48px, 12vh, 140px);
+}
+.wr-closed__eyebrow {
+  margin: 0;
+  font:
+    600 13px var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--cosmetic-accent-hover);
+}
+.wr-closed__year {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: clamp(64px, 18vw, 160px);
+  line-height: 1;
+  color: #f4f2ed;
+}
+.wr-closed__lede {
+  margin: 0;
+  max-width: 44ch;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+}
+.wr-closed__when {
+  margin: 10px 0 0;
+  padding: 10px 18px;
+  font:
+    14px var(--font-interface),
+    sans-serif;
+  color: #c2bfb8;
+  border: 1px solid #74767d;
+}
+.wr-closed__when b {
+  color: var(--cosmetic-accent-hover);
+}
+.wr-closed__hint {
+  margin: 0;
+  font:
+    13px var(--font-interface),
+    sans-serif;
+  color: #aaa79f;
+}
+/* .cls-btn pins itself to the start of its grid track, which is right on a
+   form and wrong in the middle of a centred column. */
+.wr-closed .btn {
+  justify-self: center;
+  margin-top: 10px;
+}
+
+/* ─── Tickets, as the person who opened one sees them ─────────────────────── */
+
+.tk-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.tk-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  text-decoration: none;
+  background: #121418;
+  border: 1px solid #303137;
+  border-left: 3px solid var(--cosmetic-accent);
+  transition:
+    border-color 150ms ease,
+    background 150ms ease;
+}
+.tk-row:hover {
+  border-color: #74767d;
+  border-left-color: var(--cosmetic-accent);
+  background: #191c22;
+}
+.tk-row__body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.tk-row__subject {
+  font-family: var(--font-interface), sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  color: #f4f2ed;
+  overflow-wrap: anywhere;
+}
+.tk-row__meta {
+  font:
+    12px var(--font-interface),
+    sans-serif;
+  color: #aaa79f;
+}
+
+.tk-status {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  font:
+    600 12px var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  border: 1px solid;
+}
+.tk-status[data-tone="accent"] {
+  color: var(--cosmetic-accent-hover);
+  border-color: var(--cosmetic-accent);
+}
+.tk-status[data-tone="warning"] {
+  color: var(--color-state-warning);
+  border-color: var(--color-state-warning);
+}
+.tk-status[data-tone="muted"] {
+  color: #aaa79f;
+  border-color: #74767d;
+}
+
+.tk-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 18px 0 22px;
+}
+
+.tk-thread {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+/* The team's turns are tinted and carry the accent stripe; the requester's are
+   the plain ones. One glance has to answer "did they reply yet". */
+.tk-msg {
+  padding: 12px 15px;
+  background: #121418;
+  border: 1px solid #303137;
+  border-left: 3px solid #74767d;
+}
+/* The team writes on chalk (DA, section 11). */
+.tk-msg[data-staff="true"] {
+  background: #eae7df;
+  color: #141518;
+  border-color: #eae7df;
+  border-left-color: var(--cosmetic-accent);
+}
+.tk-msg__who {
+  display: block;
+  margin-bottom: 6px;
+  font:
+    600 12px var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #aaa79f;
+}
+.tk-msg[data-staff="true"] .tk-msg__who {
+  color: #55524d;
+}
+.tk-msg[data-staff="true"] .tk-msg__body {
+  color: #141518;
+}
+.tk-msg__body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tk-reply {
+  border: 1px solid #303137;
+  background: #121418;
+  padding: 16px;
+}
+
+/* "Ouvrir une nouvelle demande" under a finished ticket: a button, since it
+   opens the request window, read as the link in the sentence it ends. */
+.tk-follow-up {
+  padding: 0;
+  font: inherit;
+  color: var(--cosmetic-accent-hover);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* A new request, in its window over the page
+   ((app)/support/_components/new-request-dialog.tsx). */
+.tk-new {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+.tk-new__lede {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+.tk-new__message {
+  min-height: 140px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.tk-new__error {
+  margin: 0;
+  font:
+    13px / 1.5 var(--font-interface),
+    sans-serif;
+  color: var(--color-state-danger);
+}
+/* What an establishment request has to say, shown once that theme is picked:
+   on chalk, the list to go through. */
+.tk-checklist {
+  margin-top: 6px;
+  padding: 14px 16px;
+  background: #eae7df;
+  color: #141518;
+  border: 0;
+}
+.tk-checklist__title {
+  margin: 0 0 8px;
+  font:
+    700 13px var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #141518;
+}
+.tk-checklist ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #55524d;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Friends panel (navbar), and the add button on a public profile
+   A page was the wrong shape: seeing who your friends are, answering a request
+   and dropping somebody are all glances. It sits next to the bell instead, and
+   the button on a profile borrows the same small controls.
+   ══════════════════════════════════════════════════════════════════════════ */
+.navbar-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font: 700 11px var(--font-mono);
+  line-height: 16px;
+  text-align: center;
+  color: #0b0c0e;
+  background: var(--cosmetic-accent);
+}
+
+/* The mark beside a friend's name (components/friend-mark.tsx): wherever a
+   list of people is, on the line of the name, never pushing it to wrap. */
+.friend-mark {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: 6px;
+  vertical-align: -2px;
+  line-height: 0;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   The Wrapped chip (navbar)
+   Wrapped was a permanent sidebar tab, which is the shape of a place you can
+   always go - and for eleven months of the year going there got you a locked
+   door. It is an event, so it looks like one: a label that turns up next to
+   the bell in December and is gone again in January.
+   ══════════════════════════════════════════════════════════════════════════ */
+.wr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px;
+  font:
+    600 13px var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #f4f2ed;
+  background: transparent;
+  border: 1px solid var(--cosmetic-accent);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+.wr-chip:hover {
+  background: #191c22;
+  border-color: var(--cosmetic-accent-hover);
+}
+.wr-chip__year {
+  font-family: var(--font-mono), monospace;
+  color: #c2bfb8;
+}
+/* The year is what makes the chip readable at a glance; below the navbar's
+   narrow breakpoint there is no room for both, and the word is the part that
+   says what it is. */
+@media (max-width: 560px) {
+  .wr-chip__year {
+    display: none;
+  }
+}
+/* On a phone, the bar is the sidebar's button, the actions (this chip, the
+   news, the friends, the bell, the settings, the avatar) and three gaps, and
+   at 375px it is 22px wider than the screen with the word "Wrapped" in the
+   chip: the whole page scrolled sideways for as long as the window is open
+   (December to mid-January). The icon says it, as the news chip's does
+   (.news-chip__label): the button keeps its name for a screen reader
+   (aria-label, wrapped-chip.tsx). */
+@media (max-width: 420px) {
+  .wr-chip__label {
+    display: none;
+  }
+}
+/* Until it has been opened once this edition: filled with the accent. It
+   used to pulse, a loop the Bastion direction rules out; a steady fill tells
+   an unopened edition from a read one just as well. */
+.wr-chip--fresh {
+  color: #0b0c0e;
+  background: var(--cosmetic-accent);
+}
+.wr-chip--fresh .wr-chip__year {
+  color: #0b0c0e;
+}
+.wr-chip--fresh:hover {
+  background: var(--cosmetic-accent-hover);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wr-chip {
+    transition: none;
+  }
+}
+.fp-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 340px;
+  max-height: 480px;
+  overflow-y: auto;
+  background: #121418;
+  border: 1px solid #303137;
+  box-shadow: 0 12px 30px #0006;
+  z-index: 1000;
+}
+
+/* The bell's panel (components/notification-panel.tsx), the friends' panel's
+   twin and a little wider. */
+.notif-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 360px;
+  max-height: 480px;
+  overflow-y: auto;
+  background: #121418;
+  border: 1px solid #303137;
+  box-shadow: 0 12px 30px #0006;
+  z-index: 1000;
+}
+
+/* On a phone they hung from their button, 340 and 360px wide, and the button
+   sits well to the right of the window's left edge: at 375px the panel ran off
+   the screen by 117 and 91px, the title and the search field cut off. Below
+   768px they span the window instead, 8px from either edge and 8px under the
+   bar (NAVBAR_PANEL_TOP in lib/chrome.ts), their height and their scrolling
+   unchanged. The navbar's backdrop filter makes it the box a fixed child is
+   placed in, which is the window's width all the same. */
+@media (max-width: 767px) {
+  .fp-panel,
+  .notif-panel {
+    position: fixed;
+    top: 64px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+}
+
+.fp-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: #121418;
+  border-bottom: 1px solid #303137;
+}
+
+.fp-head-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font:
+    600 13px var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #f4f2ed;
+}
+
+.fp-head-rule {
+  display: inline-block;
+  width: 12px;
+  height: 1px;
+  background: var(--cosmetic-accent);
+}
+
+.fp-head-count {
+  font:
+    700 12px var(--font-mono),
+    monospace;
+  color: var(--cosmetic-accent-hover);
+}
+
+.fp-note {
+  margin: 0;
+  padding: 22px 18px;
+  font:
+    13px / 1.6 var(--font-interface),
+    sans-serif;
+  color: #aaa79f;
+}
+
+.fp-section {
+  margin: 0;
+  padding: 12px 18px 6px;
+  font:
+    600 12px var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #aaa79f;
+}
+
+.fp-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* The actions go under the name when the row cannot give the name 64px beside
+   them: a friend in a duel has "Duel en cours" and "Retirer" (about 210px) in a
+   panel whose rows are 302px wide inside their padding, and the name was left
+   46px, "Jord...". The other rows (Défier and Retirer, Accepter and Refuser)
+   keep their actions on the line, as they did. */
+.fp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 9px 18px;
+  border-bottom: 1px solid #303137;
+}
+.fp-row:last-child {
+  border-bottom: 0;
+}
+
+.fp-avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: 1px solid #44454a;
+  background: #191c22;
+  font: 700 12px var(--font-display);
+  color: #f4f2ed;
+  /* The class lands on an <img> as well as on a span of initials: a picture
+     that is not square is cropped, not stretched. */
+  object-fit: cover;
+}
+
+.fp-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 64px;
+}
+
+.fp-name {
+  font-family: var(--font-interface), sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f4f2ed;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.fp-name:hover {
+  color: var(--cosmetic-accent-hover);
+}
+
+.fp-meta {
+  font:
+    12px var(--font-interface),
+    sans-serif;
+  color: #aaa79f;
+}
+
+.fp-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.fp-error {
+  font:
+    13px var(--font-interface),
+    sans-serif;
+  color: var(--color-state-danger);
+}
+
+/* "Ajouter" beside a classmate or a public line of the leaderboard
+   (components/add-friend-chip.tsx): small enough to sit in the name's line. */
+.add-friend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.add-friend-btn {
+  padding: 2px 7px;
+  font:
+    600 12px var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--cosmetic-accent-hover);
+  background: transparent;
+  border: 1px solid var(--cosmetic-accent);
+  cursor: pointer;
+}
+.add-friend-btn:hover:not(:disabled) {
+  color: #0b0c0e;
+  background: var(--cosmetic-accent);
+}
+.add-friend-btn:focus-visible {
+  outline: 2px solid var(--cosmetic-accent-hover);
+  outline-offset: 3px;
+}
+.add-friend-btn:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+/* The button is about 17px tall and 60px wide, a target a fingertip misses:
+   on the leaderboard it sits on a card whose whole surface is the link to a
+   profile, so a touch beside it opened the profile instead of sending the
+   request. On a touch screen its hit area grows to about 45px tall through a
+   pseudo-element, which belongs to the button, so the look and the layout do
+   not move. It stops 6px short of the name on either side (the 8px margin). */
+@media (pointer: coarse) {
+  .add-friend-btn {
+    position: relative;
+  }
+  .add-friend-btn::before {
+    content: "";
+    position: absolute;
+    inset: -14px -6px;
+  }
+}
+.add-friend-sent {
+  margin-left: 8px;
+  font:
+    12px var(--font-interface),
+    sans-serif;
+  color: #aaa79f;
+}
+.add-friend-mark {
+  margin-left: 6px;
+}
+.add-friend-error {
+  font:
+    12px var(--font-interface),
+    sans-serif;
+  color: var(--color-state-danger);
+  white-space: normal;
+}
+
+/* Opening somebody's profile by their handle, at the top of the panel. */
+.fp-find {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 18px 12px;
+  border-bottom: 1px solid #303137;
+}
+.fp-find-label {
+  padding-left: 0;
+  padding-right: 0;
+}
+.fp-find-row {
+  display: flex;
+  gap: 6px;
+}
+.fp-find-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  font:
+    14px var(--font-interface),
+    sans-serif;
+  color: #f4f2ed;
+  background: #0b0c0e;
+  border: 1px solid #74767d;
+}
+.fp-find-input:focus-visible {
+  outline: 2px solid var(--cosmetic-accent-hover);
+  outline-offset: -1px;
+}
+.fp-find-input[aria-invalid="true"] {
+  border-color: var(--color-state-danger);
+}
+
+/* On a profile the controls stand alone rather than in a dense row, so they
+   get the size a page button wants. */
+
+/* ══════════════════════════════════════════════════════════════════════════
+   The "Défier" window ((app)/duels/_components/challenge-dialog.tsx)
+   Registered, so it opens over any page: its rules live here rather than in
+   duels.css, which only the duels pages load. Each friend is a card picked
+   like a radio button; one already in a duel with the reader is a card
+   without a choice, dashed, with the way to that duel.
+   ══════════════════════════════════════════════════════════════════════════ */
+.dlc {
+  --dlc-ink: color-mix(in srgb, var(--cosmetic-accent) 58%, var(--color-text-primary));
+  display: grid;
+  gap: 18px;
+  padding: 20px;
+}
+.dark .dlc {
+  --dlc-ink: var(--cosmetic-accent);
+}
+.dlc .empty-state {
+  padding: 40px 24px;
+}
+.dlc-friends {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.dlc-friends legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+.dlc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dlc-card {
+  position: relative;
+  min-width: 0;
+}
+/* The radio stays in the page for the keyboard and the screen reader; the
+   card is its label. */
+.dlc-card__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.dlc-card__box {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  padding: 12px;
+  background: var(--color-bg-sunken);
+  border: 1px solid var(--color-border-default);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) ease,
+    background var(--dur-fast) ease;
+}
+.dlc-card__box:hover {
+  border-color: var(--color-text-muted);
+}
+.dlc-card__input:checked + .dlc-card__box {
+  background: color-mix(in srgb, var(--cosmetic-accent) 8%, var(--color-bg-sunken));
+  border-color: var(--dlc-ink);
+}
+.dlc-card__input:focus-visible + .dlc-card__box {
+  outline: 2px solid var(--dlc-ink);
+  outline-offset: 2px;
+}
+.dlc-card__avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  font: 700 13px var(--font-sans);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-default);
+  object-fit: cover;
+}
+.dlc-card__who {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.dlc-card__name {
+  overflow: hidden;
+  font:
+    600 14px var(--font-interface),
+    sans-serif;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #f4f2ed;
+}
+.dlc-card__meta {
+  overflow: hidden;
+  font:
+    12px var(--font-interface),
+    sans-serif;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #aaa79f;
+}
+/* The pick's mark: an empty square, filled once the card is chosen. */
+.dlc-card__tick {
+  width: 16px;
+  height: 16px;
+  border: 1px solid #74767d;
+}
+.dlc-card__input:checked + .dlc-card__box .dlc-card__tick {
+  background: var(--dlc-ink);
+  border-color: var(--dlc-ink);
+  box-shadow: inset 0 0 0 3px #121418;
+}
+.dlc-card[data-busy="true"] .dlc-card__box {
+  border-style: dashed;
+  cursor: default;
+}
+.dlc-card[data-busy="true"] .dlc-card__box:hover {
+  border-color: var(--color-border-default);
+}
+.dlc-card[data-busy="true"] .dlc-card__avatar {
+  opacity: 0.6;
+}
+.dlc-card__busy {
+  grid-column: 2 / -1;
+  font:
+    12px var(--font-interface),
+    sans-serif;
+  color: #aaa79f;
+}
+.dlc-card__link {
+  color: var(--dlc-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dlc-card--loading {
+  height: 66px;
+  background: var(--color-bg-sunken);
+  border: 1px solid var(--color-border-subtle);
+}
+.dlc-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+}
+.dlc .cls-field .dlc-note {
+  margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dlc-card__box {
+    transition: none;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Toasts
+   Sonner ships its own look - rounded, near-black, a system sans - which was
+   tolerable in a bottom corner and is not at the top centre, where a toast now
+   lands in the middle of the page it belongs to. These rules give it the same
+   panel as every other floating surface here: square corners, the Bastion
+   panel, a hairline border, and a coloured edge that says at a glance which
+   kind of message it is.
+
+   The selectors carry [data-styled] on purpose, and it is not decoration.
+   Sonner's own look is written as [data-sonner-toast][data-styled="true"] -
+   two attributes - so a rule with one attribute, or with two spread over the
+   container and the toast, ties on specificity and loses on source order. The
+   third attribute is what actually makes these rules apply.
+   ══════════════════════════════════════════════════════════════════════════ */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+  /* The accent unless the type says otherwise. The Toaster is mounted in the
+     root layout; <html> carries the equipped accent too (cosmetics-provider),
+     so this follows it. */
+  --toast-edge: var(--cosmetic-accent);
+  gap: 12px;
+  padding: 14px 16px;
+  background: #121418;
+  border: 1px solid #74767d;
+  border-left: 3px solid var(--toast-edge);
+  box-shadow: 0 12px 30px #0006;
+  font-family: var(--font-interface), sans-serif;
+  color: #f4f2ed;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-type="success"] {
+  --toast-edge: var(--color-state-success);
+}
+[data-sonner-toaster] [data-sonner-toast][data-type="error"] {
+  --toast-edge: var(--color-state-danger);
+}
+[data-sonner-toaster] [data-sonner-toast][data-type="warning"] {
+  --toast-edge: var(--color-state-warning);
+}
+[data-sonner-toaster] [data-sonner-toast][data-type="info"] {
+  --toast-edge: #c2bfb8;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-icon] {
+  margin: 0;
+  color: var(--toast-edge);
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-title] {
+  font:
+    600 14px / 1.45 var(--font-interface),
+    sans-serif;
+  color: #f4f2ed;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-description] {
+  margin-top: 4px;
+  font:
+    14px / 1.6 var(--font-interface),
+    sans-serif;
+  color: #c2bfb8;
+}
+
+/* The buttons are the site's: square, in the interface face, sentence case. */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-button] {
+  height: auto;
+  min-height: 44px;
+  padding: 0 14px;
+  font:
+    600 13px var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  border: 1px solid var(--cosmetic-accent);
+  background: var(--cosmetic-accent);
+  color: #0b0c0e;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-cancel] {
+  border-color: #74767d;
+  background: transparent;
+  color: #f4f2ed;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] {
+  border-color: #74767d;
+  background: #121418;
+  color: #c2bfb8;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button]:hover {
+  color: #f4f2ed;
+  border-color: var(--toast-edge);
+}
+
+/* ── Keyboard ─────────────────────────────────────────────────────────────
+ * "Aller au contenu": the first stop of the Tab key on every signed-in page,
+ * off-screen until it has focus.
+ */
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -100px;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--cosmetic-accent);
+  color: #0b0c0e;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.skip-link:focus {
+  top: 12px;
+}
+/* The skip link's target takes focus only to move the reading point. */
+#contenu:focus {
+  outline: none;
+}
+
+/*
+ * A field reached with the keyboard always shows it. Twenty-five fields set
+ * `outline: none` inline and put nothing in its place, so the notes search
+ * and the lesson's note pad took focus invisibly. !important because inline
+ * styles win otherwise; :focus-visible so a mouse click draws nothing.
+ */
+:where(input, textarea, select, [contenteditable="true"]):focus-visible {
+  outline: 2px solid var(--cosmetic-accent) !important;
+  outline-offset: 1px;
+}

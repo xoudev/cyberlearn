@@ -77,7 +77,11 @@ export function AdminLoginForm({
           </button>
         </span>
       </label>
-      {error ? <p className="a-form-error">{error}</p> : null}
+      {error ? (
+        <p className="a-form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       <button className="a-btn a-btn--primary" type="submit" disabled={pending}>
         {pending ? "Vérification…" : "Continuer"}
       </button>

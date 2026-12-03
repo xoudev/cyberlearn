@@ -160,6 +160,9 @@
   --color-category-network: #34d399;
 
   /* shadcn aliases update automatically via var(--color-*) chain */
+  --primary-foreground: #0b0c0e;
+  --destructive-foreground: #0b0c0e;
+  --input: var(--color-interface-outline);
   --ring: var(--cosmetic-accent);
   --secondary: #191c22;
   --secondary-foreground: var(--color-text-secondary);
@@ -240,8 +243,8 @@
   --cosmetic-accent-ink: #9c1279;
 }
 [data-accent="accent-violet"] {
-  --cosmetic-accent: #b14dff;
-  --cosmetic-accent-hover: #c274ff;
+  --cosmetic-accent: #bd66ff;
+  --cosmetic-accent-hover: #ce8aff;
   --cosmetic-accent-ink: #6420b0;
 }
 [data-accent="accent-acid"] {

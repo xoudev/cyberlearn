@@ -53,13 +53,14 @@ export default async function SystemCronsPage(): Promise<React.ReactElement> {
       </div>
 
       <Card>
-        <div className="a-table-wrap">
+        <div className="a-table-wrap" role="region" aria-label="Tâches planifiées" tabIndex={0}>
           <table className="a-table">
             <thead>
               <tr>
                 {CRON_COLUMNS.map((column) => (
                   <th
                     key={column.label}
+                    scope="col"
                     style={column.align === "right" ? { textAlign: "right" } : undefined}
                   >
                     {column.label}

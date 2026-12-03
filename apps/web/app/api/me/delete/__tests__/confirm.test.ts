@@ -20,31 +20,35 @@ vi.stubEnv("IP_SALT", "delete-confirm-test-salt-that-is-at-least-32-chars");
 
 // ── Hoisted mocks ─────────────────────────────────────────────────────────────
 
-const { mockPrisma, mockDeleteAccount, mockSignOut, mockCookieStore, mockCaptureException } =
-  vi.hoisted(() => ({
-    mockPrisma: {
-      accountDeletionToken: { findUnique: vi.fn(), update: vi.fn() },
-      auditLog: { create: vi.fn() },
-    },
-    mockDeleteAccount: vi.fn(),
-    mockSignOut: vi.fn(),
-    mockCookieStore: { getAll: vi.fn().mockReturnValue([]), set: vi.fn() },
-    mockCaptureException: vi.fn(),
-  }));
+const {
+  mockAccountDeletionRepo,
+  mockDeleteAccount,
+  mockSignOut,
+  mockCookieStore,
+  mockCaptureException,
+} = vi.hoisted(() => ({
+  mockAccountDeletionRepo: {
+    findByTokenHash: vi.fn(),
+    consumeToken: vi.fn(),
+  },
+  mockDeleteAccount: vi.fn(),
+  mockSignOut: vi.fn(),
+  mockCookieStore: { getAll: vi.fn().mockReturnValue([]), set: vi.fn() },
+  mockCaptureException: vi.fn(),
+}));
 
-vi.mock("@cyberlearn/db", () => ({ prisma: mockPrisma, deleteAccount: mockDeleteAccount }));
+vi.mock("@cyberlearn/db", () => ({
+  accountDeletionRepository: mockAccountDeletionRepo,
+  deleteAccount: mockDeleteAccount,
+}));
 vi.mock("@cyberlearn/db/supabase/server", () => ({
   createSupabaseServerClient: vi.fn().mockReturnValue({ auth: { signOut: mockSignOut } }),
 }));
 vi.mock("@sentry/nextjs", () => ({ captureException: mockCaptureException }));
 vi.mock("next/headers", () => ({ cookies: vi.fn().mockResolvedValue(mockCookieStore) }));
 
-// ── Import after mocks ────────────────────────────────────────────────────────
-
 const { NextRequest } = await import("next/server");
 const { GET, POST } = await import("../confirm/route");
-
-// ── Typed matcher helpers ─────────────────────────────────────────────────────
 
 function containing<T extends Record<string, unknown>>(sample: T): T {
   // SAFETY: T satisfies DeeplyAllowMatchers<T> at runtime; `never` bypasses the
@@ -58,8 +62,6 @@ function anyStr(): string {
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- expect.* returns any; the cast types it for the caller, and dropping it trips no-unsafe-*.
   return expect.any(String) as unknown as string;
 }
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
 
 const MOCK_USER_ID = randomUUID();
 const VALID_PLAIN_TOKEN = "a".repeat(43);
@@ -80,12 +82,9 @@ const PAST = new Date(Date.now() - 1_000);
 
 const VALID_RECORD = { id: "tok-1", userId: MOCK_USER_ID, expiresAt: FUTURE, usedAt: null };
 
-// ── Setup ─────────────────────────────────────────────────────────────────────
-
 beforeEach(() => {
-  mockPrisma.accountDeletionToken.findUnique.mockResolvedValue(VALID_RECORD);
-  mockPrisma.accountDeletionToken.update.mockResolvedValue({});
-  mockPrisma.auditLog.create.mockResolvedValue({});
+  mockAccountDeletionRepo.findByTokenHash.mockResolvedValue(VALID_RECORD);
+  mockAccountDeletionRepo.consumeToken.mockResolvedValue(true);
   mockDeleteAccount.mockResolvedValue({
     hashedUserId: "abc",
     deletedAt: new Date(),
@@ -107,8 +106,6 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-// ── Tests ─────────────────────────────────────────────────────────────────────
-
 describe("POST /api/me/delete/confirm - missing token", () => {
   it("redirects to error?reason=missing when no token param", async () => {
     const res = await POST(makeRequest());
@@ -125,7 +122,7 @@ describe("POST /api/me/delete/confirm - invalid token", () => {
   });
 
   it("redirects to error?reason=invalid when token not found in DB", async () => {
-    mockPrisma.accountDeletionToken.findUnique.mockResolvedValueOnce(null);
+    mockAccountDeletionRepo.findByTokenHash.mockResolvedValueOnce(null);
     const res = await POST(makeRequest(VALID_PLAIN_TOKEN));
     expect(res.status).toBe(303);
     expect(redirectLocation(res)).toContain("reason=invalid");
@@ -134,7 +131,7 @@ describe("POST /api/me/delete/confirm - invalid token", () => {
 
 describe("POST /api/me/delete/confirm - expired token", () => {
   it("redirects to error?reason=expired when token is past expiresAt", async () => {
-    mockPrisma.accountDeletionToken.findUnique.mockResolvedValueOnce({
+    mockAccountDeletionRepo.findByTokenHash.mockResolvedValueOnce({
       ...VALID_RECORD,
       expiresAt: PAST,
     });
@@ -146,7 +143,7 @@ describe("POST /api/me/delete/confirm - expired token", () => {
 
 describe("POST /api/me/delete/confirm - already used token", () => {
   it("redirects to error?reason=used when token has usedAt set", async () => {
-    mockPrisma.accountDeletionToken.findUnique.mockResolvedValueOnce({
+    mockAccountDeletionRepo.findByTokenHash.mockResolvedValueOnce({
       ...VALID_RECORD,
       usedAt: new Date(Date.now() - 60_000),
     });
@@ -159,15 +156,13 @@ describe("POST /api/me/delete/confirm - already used token", () => {
 describe("POST /api/me/delete/confirm - happy path", () => {
   it("marks the token as used before calling deleteAccount", async () => {
     await POST(makeRequest(VALID_PLAIN_TOKEN));
-    expect(mockPrisma.accountDeletionToken.update).toHaveBeenCalledWith(
-      containing({
-        where: { id: "tok-1" },
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- expect.* returns any; the cast types it for the caller, and dropping it trips no-unsafe-*.
-        data: containing({ usedAt: expect.any(Date) as unknown as Date }),
-      }),
+    expect(mockAccountDeletionRepo.consumeToken).toHaveBeenCalledWith(
+      "tok-1",
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- expect.* returns any; the cast types it for the caller, and dropping it trips no-unsafe-*.
+      expect.any(Date) as unknown as Date,
     );
-    // Ordering: update must fire before deleteAccount
-    const updateOrder = mockPrisma.accountDeletionToken.update.mock.invocationCallOrder[0] ?? 0;
+    // Ordering: consumeToken must fire before deleteAccount
+    const updateOrder = mockAccountDeletionRepo.consumeToken.mock.invocationCallOrder[0] ?? 0;
     const deleteOrder = mockDeleteAccount.mock.invocationCallOrder[0] ?? 0;
     expect(updateOrder).toBeLessThan(deleteOrder);
   });
@@ -278,7 +273,7 @@ describe("GET /api/me/delete/confirm - never destructive", () => {
     );
     const res = GET(req);
     expect(redirectLocation(res)).toContain("/account/delete/confirm");
-    expect(mockPrisma.accountDeletionToken.update).not.toHaveBeenCalled();
+    expect(mockAccountDeletionRepo.consumeToken).not.toHaveBeenCalled();
     expect(mockDeleteAccount).not.toHaveBeenCalled();
   });
 });

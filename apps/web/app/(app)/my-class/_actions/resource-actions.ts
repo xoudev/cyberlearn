@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { classRepository, prisma } from "@cyberlearn/db";
+import { classRepository } from "@cyberlearn/db";
 import { requireRequestUser } from "@/lib/auth";
 
 /**
@@ -67,10 +67,8 @@ export async function createResourceAction(
   // An assignment from another class would hand this class's students a release
   // rule keyed on work they were never set.
   if (assignmentId !== null) {
-    const owned = await prisma.classAssignment.count({
-      where: { id: assignmentId, classId: parsed.data.classId },
-    });
-    if (owned === 0) return { error: "Ce devoir n'appartient pas à cette classe." };
+    const owned = await classRepository.ownsAssignment(parsed.data.classId, assignmentId);
+    if (!owned) return { error: "Ce devoir n'appartient pas à cette classe." };
   }
 
   await classRepository.createResource({

@@ -260,4 +260,17 @@ export const notificationRepository = {
       },
     });
   },
+
+  /** Users among `userIds` who already received a REVIEW_REMINDER since `since`. */
+  async findRemindedUsersSince(userIds: string[], since: Date): Promise<string[]> {
+    const rows = await prisma.notification.findMany({
+      where: {
+        userId: { in: userIds },
+        type: "REVIEW_REMINDER",
+        createdAt: { gte: since },
+      },
+      select: { userId: true },
+    });
+    return rows.map((row) => row.userId);
+  },
 };

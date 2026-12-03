@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { requireRequestUser } from "@/lib/auth";
 import { setOnboardingComplete } from "@/lib/onboarding/finalize";
 import { submitPlacementFor } from "@/lib/onboarding/placement";
 
@@ -27,12 +27,7 @@ export async function submitPlacementTest(
   _prev: PlacementActionState,
   formData: FormData,
 ): Promise<PlacementActionState> {
-  const supabase = await getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/login");
+  const user = await requireRequestUser();
 
   const answers: { questionId: string; selectedOptionId: unknown }[] = [];
   for (const [key, value] of formData.entries()) {

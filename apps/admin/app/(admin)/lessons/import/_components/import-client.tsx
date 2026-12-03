@@ -1,13 +1,9 @@
 "use client";
 
 import React, { useState, useTransition, useCallback, useRef } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type {
-  ImportValidationResult,
-  ImportValidationError,
-  LessonUpdatePreview,
-} from "@cyberlearn/types";
+import type { LessonUpdatePreview } from "@cyberlearn/types";
+import { useUnsavedChangesGuard } from "@cyberlearn/ui/lesson-studio";
 import { offsetOfLine } from "@/lib/text-position";
 import {
   validateImportBatchAction,
@@ -15,107 +11,24 @@ import {
   updateLessonFromImportAction,
 } from "../actions";
 import {
-  changedLines,
-  DiffHunks,
-  FieldChanges,
-  LessonUpdateNotes,
-  lineCounts,
-} from "../../_components/lesson-diff";
-
-const EXAMPLE_MDX = `---
-refCode: CL-LSN-001-V01
-slug: introduction-example
-title: Exemple de leçon
-description: Une leçon d'exemple pour tester l'import.
-category: DEV
-difficulty: BEGINNER
-estimatedMinutes: 10
-xpReward: 50
-prerequisites: []
----
-
-# Introduction
-
-Contenu de la leçon en Markdown/MDX...
-
-\`\`\`javascript
-console.log("Hello, CyberLearn!");
-\`\`\`
-`;
-
-const MAX_FILES = 30;
-// Mirror of the server-side aggregate cap (BATCH_MAX_TOTAL_BYTES).
-const MAX_TOTAL_BYTES = 4 * 1024 * 1024;
-
-const STATUS_LABEL: Record<string, string> = {
-  PUBLISHED: "publiée",
-  DRAFT: "brouillon",
-  ARCHIVED: "archivée",
-};
-
-/** Shown once a lesson that had a studio draft open is updated from its file. */
-const DRAFT_KEPT_WARNING =
-  "Le brouillon ouvert dans le studio est gardé tel quel : le studio signale que la leçon a changé depuis, et sa publication remplacerait ce contenu.";
-
-interface BatchFile {
-  name: string;
-  content: string;
-  validation: ImportValidationResult | null;
-  /** Written: imported as a new DRAFT, or an existing lesson updated from it. */
-  imported: { lessonId: string; warnings: string[]; updated: boolean } | null;
-}
-
-/** Where the update of the selected file stands, once its differences are shown. */
-type UpdateStep =
-  | { step: "confirm" }
-  | { step: "running" }
-  | { step: "failed"; message: string; details: string[] };
-
-function readAsBatchFile(file: File): Promise<BatchFile> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      // SAFETY: readAsText guarantees a string result (or null), never ArrayBuffer.
-      const content = (ev.target?.result as string | null) ?? "";
-      resolve({ name: file.name.trim(), content, validation: null, imported: null });
-    };
-    reader.onerror = () => {
-      reject(new Error(file.name));
-    };
-    reader.readAsText(file, "utf-8");
-  });
-}
-
-/** The update states without those of these files: theirs start over. */
-function withoutKeys(
-  states: Record<string, UpdateStep>,
-  names: readonly string[],
-): Record<string, UpdateStep> {
-  return Object.fromEntries(Object.entries(states).filter(([name]) => !names.includes(name)));
-}
-
-/** A file validated as an update of a lesson already in the database. */
-function updateOf(file: BatchFile | undefined): LessonUpdatePreview | null {
-  if (!file || file.imported || file.validation?.valid !== true) return null;
-  return file.validation.update ?? null;
-}
-
-function isUnchanged(update: LessonUpdatePreview): boolean {
-  // The counts, not the passages: a content too changed to compare has none.
-  return update.fields.length === 0 && update.added + update.removed === 0;
-}
-
-/** What the batch has written so far: new lessons, and lessons brought up to date. */
-function writtenSummary(files: readonly BatchFile[]): string {
-  const created = files.filter((f) => f.imported && !f.imported.updated).length;
-  const updated = files.filter((f) => f.imported?.updated === true).length;
-  return [
-    created > 0 ? `${String(created)} importée${created > 1 ? "s" : ""}` : null,
-    updated > 0 ? `${String(updated)} mise${updated > 1 ? "s" : ""} à jour` : null,
-  ]
-    .filter((part): part is string => part !== null)
-    .join(" · ");
-}
+  DRAFT_KEPT_WARNING,
+  EXAMPLE_MDX,
+  MAX_FILES,
+  MAX_TOTAL_BYTES,
+  readAsBatchFile,
+  updateOf,
+  withoutKeys,
+  writtenSummary,
+  type BatchFile,
+  type UpdateStep,
+} from "./import-types";
+import {
+  ErrorBanner,
+  FileRow,
+  MetadataPreview,
+  UpdatePanel,
+  ValidationPanel,
+} from "./import-panels";
 
 export function ImportClient(): React.ReactElement {
   const router = useRouter();
@@ -229,6 +142,11 @@ export function ImportClient(): React.ReactElement {
   );
 
   /** Puts the editor's cursor on the line an error names, and scrolls it into view. */
+  useUnsavedChangesGuard(
+    files.some((f) => f.imported === null && f.content.trim() !== ""),
+    "Des fichiers MDX n'ont pas encore été importés. Quitter cette page ?",
+  );
+
   const goToLine = useCallback((line: number, column?: number) => {
     setView("editor");
     // After the render that brings the editor back, if the diff was showing.
@@ -585,7 +503,7 @@ export function ImportClient(): React.ReactElement {
                   marginTop: 4,
                 }}
               >
-                ⚠ {w}
+                Avertissement : {w}
               </div>
             ))}
             <button
@@ -596,7 +514,7 @@ export function ImportClient(): React.ReactElement {
               className="a-btn a-btn--ghost a-btn--sm"
               style={{ marginTop: 10 }}
             >
-              Ouvrir l&apos;éditeur →
+              Ouvrir l&apos;éditeur
             </button>
           </div>
         )}
@@ -720,7 +638,6 @@ export function ImportClient(): React.ReactElement {
               resize: "none",
               background: "transparent",
               border: "none",
-              outline: "none",
               padding: "16px",
               fontFamily: "var(--font-mono)",
               fontSize: 12,
@@ -766,459 +683,6 @@ export function ImportClient(): React.ReactElement {
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-// ── Sub-components ────────────────────────────────────────────────────────────
-
-function FileRow({
-  file,
-  active,
-  onSelect,
-  onRemove,
-  onOpenEditor,
-}: {
-  file: BatchFile;
-  active: boolean;
-  onSelect: () => void;
-  onRemove?: (() => void) | undefined;
-  onOpenEditor?: (() => void) | undefined;
-}) {
-  const update = updateOf(file);
-  const status = file.imported
-    ? { color: "var(--a-accent)", label: file.imported.updated ? "mise à jour" : "importée" }
-    : file.validation === null
-      ? { color: "var(--a-muted)", label: "à valider" }
-      : update
-        ? isUnchanged(update)
-          ? { color: "var(--a-muted)", label: "identique" }
-          : { color: "var(--a-warning)", label: "à mettre à jour" }
-        : file.validation.valid
-          ? {
-              color: "var(--a-accent)",
-              label:
-                file.validation.warnings.length > 0
-                  ? `valide · ${String(file.validation.warnings.length)} ⚠`
-                  : "valide",
-            }
-          : {
-              color: "var(--a-danger)",
-              label: `${String(file.validation.errors.length)} erreur${file.validation.errors.length > 1 ? "s" : ""}`,
-            };
-
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 4,
-        borderBottom: "1px solid color-mix(in srgb, var(--a-border) 70%, transparent)",
-        background: active ? "color-mix(in srgb, var(--a-info) 7%, transparent)" : "transparent",
-      }}
-    >
-      <button
-        type="button"
-        onClick={onSelect}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          minHeight: 44,
-          padding: "8px 4px 8px 12px",
-          background: "none",
-          border: "none",
-          cursor: "pointer",
-          textAlign: "left",
-        }}
-      >
-        <span
-          style={{
-            width: 7,
-            height: 7,
-            background: status.color,
-            flexShrink: 0,
-          }}
-        />
-        <span
-          style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: 12,
-            color: active ? "var(--a-fg)" : "var(--a-fg-2)",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-            flex: 1,
-          }}
-        >
-          {file.name}
-        </span>
-        <span
-          style={{
-            fontSize: 12,
-            color: status.color,
-            whiteSpace: "nowrap",
-          }}
-        >
-          {status.label}
-        </span>
-      </button>
-      {onOpenEditor && (
-        <button
-          type="button"
-          onClick={onOpenEditor}
-          title="Ouvrir dans l'éditeur de leçon"
-          style={{
-            fontSize: 14,
-            color: "var(--a-accent)",
-            background: "none",
-            border: "none",
-            cursor: "pointer",
-            minWidth: 44,
-            minHeight: 44,
-            flexShrink: 0,
-          }}
-        >
-          →
-        </button>
-      )}
-      {onRemove && (
-        <button
-          type="button"
-          onClick={onRemove}
-          title="Retirer du lot"
-          style={{
-            fontSize: 14,
-            color: "var(--a-muted)",
-            background: "none",
-            border: "none",
-            cursor: "pointer",
-            minWidth: 44,
-            minHeight: 44,
-            flexShrink: 0,
-          }}
-        >
-          ✕
-        </button>
-      )}
-    </div>
-  );
-}
-
-function ErrorBanner({ message }: { message: string }) {
-  return (
-    <div
-      style={{
-        padding: "12px 14px",
-        background: "color-mix(in srgb, var(--a-danger) 6%, transparent)",
-        border: "1px solid color-mix(in srgb, var(--a-danger) 30%, transparent)",
-        fontSize: 13,
-        color: "var(--a-danger)",
-      }}
-    >
-      {message}
-    </div>
-  );
-}
-
-function ValidationPanel({
-  result,
-  onGoTo,
-  onShowDiff,
-}: {
-  result: ImportValidationResult;
-  onGoTo: (line: number, column?: number) => void;
-  onShowDiff: () => void;
-}) {
-  const update = result.valid ? (result.update ?? null) : null;
-  const tone = !result.valid
-    ? "var(--a-danger)"
-    : update && !isUnchanged(update)
-      ? "var(--a-warning)"
-      : "var(--a-accent)";
-  const label = !result.valid
-    ? `${String(result.errors.length)} erreur${result.errors.length > 1 ? "s" : ""}`
-    : update
-      ? isUnchanged(update)
-        ? "Identique à la base"
-        : "Leçon existante · à mettre à jour"
-      : "Valide";
-  return (
-    <div
-      style={{
-        background: "color-mix(in srgb, var(--a-surface-2) 60%, transparent)",
-        border: `1px solid color-mix(in srgb, ${tone} 30%, transparent)`,
-      }}
-    >
-      {/* Status */}
-      <div
-        style={{
-          padding: "10px 14px",
-          borderBottom: "1px solid var(--a-border)",
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-        }}
-      >
-        <span
-          style={{
-            width: 8,
-            height: 8,
-            background: tone,
-            display: "inline-block",
-          }}
-        />
-        <span
-          style={{
-            fontSize: 13,
-            fontWeight: 600,
-            color: tone,
-          }}
-        >
-          {label}
-        </span>
-      </div>
-
-      {/* An existing lesson: what the file would change is in the middle panel. */}
-      {update && (
-        <div className="import-update-summary">
-          <p>
-            {update.refCode} est déjà en base (« {update.title} »,{" "}
-            {STATUS_LABEL[update.status] ?? update.status}).{" "}
-            {isUnchanged(update)
-              ? "Le fichier ne change rien."
-              : `Le fichier change ${String(update.fields.length)} champ${update.fields.length > 1 ? "s" : ""} et ${changedLines(update)} du contenu.`}
-          </p>
-          {!isUnchanged(update) && (
-            <button type="button" className="a-btn a-btn--ghost a-btn--sm" onClick={onShowDiff}>
-              Voir les différences
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Errors */}
-      {result.errors.length > 0 && (
-        <div style={{ padding: "8px 0" }}>
-          {result.errors.map((e, i) => (
-            <ErrorItem key={i} error={e} onGoTo={onGoTo} />
-          ))}
-        </div>
-      )}
-
-      {/* Warnings */}
-      {result.warnings.length > 0 && (
-        <div style={{ padding: "8px 0", borderTop: "1px solid var(--a-border)" }}>
-          {result.warnings.map((w, i) => (
-            <div
-              key={i}
-              style={{
-                padding: "5px 14px",
-                fontSize: 12,
-                color: "var(--a-warning)",
-                display: "flex",
-                gap: 6,
-              }}
-            >
-              <span>⚠</span>
-              <span>{w}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ErrorItem({
-  error,
-  onGoTo,
-}: {
-  error: ImportValidationError;
-  onGoTo: (line: number, column?: number) => void;
-}) {
-  const { line, column } = error;
-  return (
-    <div style={{ padding: "6px 14px", display: "flex", gap: 8, alignItems: "flex-start" }}>
-      <span
-        style={{
-          fontSize: 12,
-          color: "var(--a-danger)",
-          marginTop: 1,
-        }}
-      >
-        ✕
-      </span>
-      <div>
-        {(error.field !== undefined || line !== undefined) && (
-          <span className="import-error-place">
-            {error.field}
-            {line !== undefined ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onGoTo(line, column);
-                }}
-                title="Placer le curseur de l'éditeur sur cette ligne"
-              >
-                ligne {line}
-              </button>
-            ) : null}
-          </span>
-        )}
-        <span style={{ fontSize: 12, color: "var(--a-fg-2)" }}>{error.message}</span>
-      </div>
-    </div>
-  );
-}
-
-/**
- * What the file would write over the lesson that holds its refCode, with the
- * button that does it: a confirmation first, which says what stays as it is.
- */
-function UpdatePanel({
-  update,
-  state,
-  busy,
-  onAsk,
-  onCancel,
-  onConfirm,
-}: {
-  update: LessonUpdatePreview;
-  state: UpdateStep | null;
-  busy: boolean;
-  onAsk: () => void;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  const unchanged = isUnchanged(update);
-  return (
-    <div className="import-update">
-      <div className="a-sync-card-title">
-        <div className="a-sync-meta">
-          <span className="a-sync-ref">{update.refCode}</span>
-          <span className="a-sync-ref">{STATUS_LABEL[update.status] ?? update.status}</span>
-        </div>
-        <Link href={`/lessons/${update.lessonId}`} className="a-sync-name">
-          {update.title}
-        </Link>
-        <div className="a-sync-file">Leçon en base · {lineCounts(update)}</div>
-      </div>
-
-      {unchanged ? (
-        <p className="a-sync-warn" data-tone="info">
-          Le fichier est identique à la leçon en base : rien à mettre à jour.
-        </p>
-      ) : (
-        <>
-          <LessonUpdateNotes update={update} />
-          <FieldChanges fields={update.fields} />
-
-          {state?.step === "confirm" ? (
-            <div className="a-sync-confirm">
-              <p>
-                « {update.title} » sera réécrite avec ce fichier : {update.fields.length} champ
-                {update.fields.length > 1 ? "s" : ""} et {changedLines(update)} du contenu changent.{" "}
-                {update.status === "PUBLISHED"
-                  ? "Elle est publiée : le site et l'app afficheront ce contenu dès la mise à jour."
-                  : "Son statut ne change pas."}{" "}
-                Le slug et l&apos;image de couverture restent ceux de la leçon.
-              </p>
-              <div className="a-head-actions">
-                <button type="button" className="a-btn a-btn--primary" onClick={onConfirm}>
-                  Confirmer la mise à jour
-                </button>
-                <button type="button" className="a-btn a-btn--ghost" onClick={onCancel}>
-                  Annuler
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div>
-              <button
-                type="button"
-                className="a-btn a-btn--primary"
-                disabled={busy}
-                onClick={onAsk}
-              >
-                {state?.step === "running" ? "Mise à jour…" : "Mettre à jour"}
-              </button>
-            </div>
-          )}
-          {state?.step === "failed" ? (
-            <ul className="a-sync-failures" role="alert">
-              <li>
-                {state.message}
-                {state.details.length > 0 ? (
-                  <ul>
-                    {state.details.map((d) => (
-                      <li key={d}>{d}</li>
-                    ))}
-                  </ul>
-                ) : null}
-              </li>
-            </ul>
-          ) : null}
-
-          {update.hunks.length > 0 ? <DiffHunks hunks={update.hunks} /> : null}
-        </>
-      )}
-    </div>
-  );
-}
-
-function MetadataPreview({
-  metadata,
-}: {
-  metadata: NonNullable<ImportValidationResult["metadata"]>;
-}) {
-  const rows: [string, string][] = [
-    ["refCode", metadata.refCode],
-    ["slug", metadata.slug],
-    ["title", metadata.title],
-    ["description", metadata.description],
-    ["category", metadata.category],
-    ["difficulty", metadata.difficulty],
-    ["estimatedMinutes", `${String(metadata.estimatedMinutes)} min`],
-    ["xpReward", `${String(metadata.xpReward)} XP`],
-    ["coverImageUrl", metadata.coverImageUrl ?? "null"],
-    ["prerequisites", metadata.prerequisites.length > 0 ? metadata.prerequisites.join(", ") : "-"],
-  ];
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div className="a-meta-label" style={{ marginBottom: 4 }}>
-        Métadonnées extraites
-      </div>
-      {rows.map(([key, value]) => (
-        <div key={key}>
-          <div
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: 11,
-              color: "var(--a-muted)",
-              marginBottom: 2,
-            }}
-          >
-            {key}
-          </div>
-          <div
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: 12,
-              color: "var(--a-fg-2)",
-              background: "var(--a-surface-2)",
-              border: "1px solid var(--a-border)",
-              padding: "5px 10px",
-              wordBreak: "break-word",
-            }}
-          >
-            {value}
-          </div>
-        </div>
-      ))}
     </div>
   );
 }

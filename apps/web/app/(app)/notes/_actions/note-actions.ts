@@ -2,7 +2,12 @@
 
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { lessonRepository, noteCardRepository, noteRepository } from "@cyberlearn/db";
+import {
+  lessonRepository,
+  noteCardRepository,
+  noteRepository,
+  noteShareRepository,
+} from "@cyberlearn/db";
 import {
   countNoteWords,
   extractFlashcards,
@@ -139,6 +144,17 @@ export async function updateNoteContentAction(input: {
   const parsed = updateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Note invalide." };
   try {
+    const screen = await noteShareRepository.screenSharedEdit({
+      authorId: user.id,
+      noteId: parsed.data.noteId,
+      content: parsed.data.content,
+    });
+    if (!screen.ok) {
+      return {
+        ok: false,
+        error: "Cette note est partagée : la modération a retenu cette modification.",
+      };
+    }
     const saved = await noteRepository.updateContent(
       user.id,
       parsed.data.noteId,
@@ -163,6 +179,12 @@ export async function renameNoteAction(input: {
   if (!parsed.success) return { ok: false };
   const title = cleanNoteTitle(parsed.data.title);
   if (!title) return { ok: false };
+  const screen = await noteShareRepository.screenSharedEdit({
+    authorId: user.id,
+    noteId: parsed.data.noteId,
+    title,
+  });
+  if (!screen.ok) return { ok: false };
   const ok = await noteRepository.rename(user.id, parsed.data.noteId, title);
   return ok ? { ok, title } : { ok };
 }

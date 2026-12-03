@@ -51,7 +51,8 @@
     "./exam/*": "./src/exam/*.ts",
     "./cron/*": "./src/cron/*.ts",
     "./navigation/*": "./src/navigation/*.ts",
-    "./class/*": "./src/class/*.ts"
+    "./class/*": "./src/class/*.ts",
+    "./sentry/*": "./src/sentry/*.ts"
   },
   "scripts": {
     "build": "tsc",

@@ -35,7 +35,7 @@ export default async function MfaChangedPage(): Promise<React.JSX.Element> {
   // No factor at all is the setup's to deal with; a set that matches, or that
   // the recovery left unpinned, is the console's.
   if (verified.length === 0) redirect("/mfa/setup");
-  if ((await adminMfaPinRepository.check(user.id, verified)) !== "changed") redirect(ADMIN_HOME);
+  if ((await adminMfaPinRepository.inspect(user.id, verified)) !== "changed") redirect(ADMIN_HOME);
 
   return (
     <AdminAuthShell

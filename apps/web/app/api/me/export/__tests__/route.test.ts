@@ -20,7 +20,7 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("@cyberlearn/db", () => ({
-  prisma: { auditLog: { create: m.auditCreate } },
+  auditLogRepository: { recordEvent: m.auditCreate },
   buildExportPayload: m.buildExportPayload,
 }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -29,6 +29,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/rate-limit", () => ({
   checkDataExport: m.checkDataExport,
   releaseDataExport: m.releaseDataExport,
+  extractClientIp: (h: Headers) => h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown",
 }));
 
 const { GET } = await import("../route");

@@ -6,270 +6,18 @@ import { createBadgeAction, type CreateBadgeState } from "../../_actions/badge-a
 import { Select } from "@cyberlearn/ui";
 import { keepFormInput } from "@/lib/form-input";
 import {
-  ACTIVITY_CRITERION_LABELS,
-  ActivityCriterionFields,
-} from "../../_components/activity-criterion-fields";
+  BADGE_CRITERION_LABELS as CRITERION_LABELS,
+  BadgeCriterionFields,
+  BadgeField as Field,
+  type LessonOption,
+  type PathOption,
+} from "../../_components/badge-criterion-fields";
 
-export interface LessonOption {
-  id: string;
-  title: string;
-  slug: string;
-  category: string;
-}
-
-export interface PathOption {
-  id: string;
-  title: string;
-  slug: string;
-}
+export type { LessonOption, PathOption };
 
 interface Props {
   lessons: LessonOption[];
   paths: PathOption[];
-}
-
-function Field({
-  label,
-  error,
-  hint,
-  children,
-}: {
-  label: string;
-  error?: string | undefined;
-  hint?: string | undefined;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="a-field">
-      <label className="a-label">{label}</label>
-      {hint && (
-        <p className="a-field-hint" style={{ margin: 0 }}>
-          {hint}
-        </p>
-      )}
-      {children}
-      {error && <p style={{ margin: 0, fontSize: 12, color: "var(--a-danger)" }}>{error}</p>}
-    </div>
-  );
-}
-
-const CRITERION_LABELS: Record<string, string> = {
-  LESSON_COMPLETED: "Leçons complétées (N total)",
-  PATH_COMPLETED: "Parcours complété",
-  XP_THRESHOLD: "Seuil XP atteint",
-  STREAK_DAYS: "Jours de streak consécutifs",
-  CATEGORY_MASTERY: "Maîtrise d'une catégorie",
-  LESSON_SPECIFIC: "Leçon spécifique complétée",
-  PERFECT_QUIZ: "Quiz parfaits (N scores de 100 %)",
-  CUSTOM: "Personnalisé (événement)",
-  ...ACTIVITY_CRITERION_LABELS,
-};
-
-const CATEGORY_OPTIONS = ["DEV", "CYBERSEC", "NETWORK", "CLOUD", "OSINT"] as const;
-
-function CriterionFields({
-  type,
-  lessons,
-  criterionError,
-}: {
-  type: string;
-  lessons: LessonOption[];
-  criterionError?: string;
-}) {
-  if (type === "") return null;
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      {criterionError && (
-        <p style={{ margin: 0, fontSize: 12, color: "var(--a-danger)" }}>{criterionError}</p>
-      )}
-
-      {type === "LESSON_COMPLETED" && (
-        <Field
-          label="Nombre de leçons *"
-          hint="L'utilisateur doit avoir complété N leçons au total."
-        >
-          <input
-            name="criterion_count"
-            type="number"
-            min={1}
-            max={9999}
-            required
-            className="a-input"
-            placeholder="10"
-          />
-        </Field>
-      )}
-
-      {type === "PATH_COMPLETED" && (
-        <>
-          <Field label="Condition">
-            <label
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 10,
-                minHeight: 44,
-                cursor: "pointer",
-              }}
-            >
-              <input
-                name="criterion_withCertificate"
-                type="checkbox"
-                value="1"
-                style={{ accentColor: "var(--a-accent)", width: 18, height: 18 }}
-              />
-              <span
-                style={{ fontFamily: "var(--font-sans)", fontSize: 12, color: "var(--a-fg-2)" }}
-              >
-                Obtenir un certificat (peu importe le parcours)
-              </span>
-            </label>
-          </Field>
-          <Field
-            label="Ou : nombre de parcours *"
-            hint="Si la case ci-dessus est cochée, ce champ est ignoré."
-          >
-            <input
-              name="criterion_count"
-              type="number"
-              min={1}
-              max={999}
-              defaultValue={1}
-              className="a-input"
-            />
-          </Field>
-        </>
-      )}
-
-      {type === "XP_THRESHOLD" && (
-        <Field label="Seuil XP *" hint="L'utilisateur doit avoir accumulé au moins N XP au total.">
-          <input
-            name="criterion_threshold"
-            type="number"
-            min={1}
-            max={1000000}
-            required
-            className="a-input"
-            placeholder="1000"
-          />
-        </Field>
-      )}
-
-      {type === "STREAK_DAYS" && (
-        <Field
-          label="Nombre de jours *"
-          hint="L'utilisateur doit maintenir un streak de N jours consécutifs."
-        >
-          <input
-            name="criterion_days"
-            type="number"
-            min={1}
-            max={365}
-            required
-            className="a-input"
-            placeholder="7"
-          />
-        </Field>
-      )}
-
-      {type === "CATEGORY_MASTERY" && (
-        <>
-          <Field label="Catégorie *">
-            <Select
-              name="criterion_category"
-              required
-              defaultValue=""
-              placeholder="Choisir…"
-              options={CATEGORY_OPTIONS.map((cat) => ({ value: cat, label: cat }))}
-            />
-          </Field>
-          <Field
-            label="Nombre de leçons *"
-            hint="L'utilisateur doit avoir complété N leçons dans cette catégorie."
-          >
-            <input
-              name="criterion_count"
-              type="number"
-              min={1}
-              max={9999}
-              required
-              className="a-input"
-              placeholder="5"
-            />
-          </Field>
-        </>
-      )}
-
-      {type === "LESSON_SPECIFIC" && (
-        <Field
-          label="Leçon *"
-          hint={
-            lessons.length === 0
-              ? "Aucune leçon publiée disponible."
-              : `${String(lessons.length)} leçon(s) publiée(s)`
-          }
-        >
-          {lessons.length > 0 ? (
-            <Select
-              name="criterion_lessonId"
-              required
-              defaultValue=""
-              placeholder="Choisir une leçon…"
-              options={lessons.map((l) => ({
-                value: l.id,
-                label: l.title,
-                hint: l.category,
-              }))}
-            />
-          ) : (
-            <input
-              name="criterion_lessonId"
-              type="text"
-              required
-              placeholder="UUID de la leçon"
-              className="a-input"
-            />
-          )}
-        </Field>
-      )}
-
-      {type === "PERFECT_QUIZ" && (
-        <Field
-          label="Nombre de quiz parfaits *"
-          hint="L'utilisateur doit obtenir N scores de 100 % aux quiz de parcours."
-        >
-          <input
-            name="criterion_count"
-            type="number"
-            min={1}
-            max={999}
-            required
-            defaultValue={1}
-            className="a-input"
-          />
-        </Field>
-      )}
-
-      {type === "CUSTOM" && (
-        <Field
-          label="Événement *"
-          hint="Attribué quand l'événement se produit. Supporté : placement_test_passed (au moins une catégorie maîtrisée au test de positionnement)."
-        >
-          <input
-            name="criterion_event"
-            type="text"
-            required
-            maxLength={100}
-            placeholder="placement_test_passed"
-            className="a-input"
-          />
-        </Field>
-      )}
-
-      <ActivityCriterionFields type={type} />
-    </div>
-  );
 }
 
 const initialState: CreateBadgeState = {};
@@ -392,12 +140,10 @@ export function NewBadgeForm({ lessons }: Props): React.ReactElement {
               <h2 className="a-section-title" style={{ marginBottom: 14 }}>
                 Paramètres de la condition
               </h2>
-              <CriterionFields
+              <BadgeCriterionFields
                 type={criterionType}
                 lessons={lessons}
-                {...(state.fieldErrors?.criterion !== undefined && {
-                  criterionError: state.fieldErrors.criterion,
-                })}
+                criterionError={state.fieldErrors?.criterion}
               />
             </div>
           )}

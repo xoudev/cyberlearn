@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Suggestions from "@/lib/paths/suggestions";
 
-const getUser = vi.fn();
-vi.mock("@/lib/supabase/server", () => ({
-  getSupabaseServerClient: () => Promise.resolve({ auth: { getUser } }),
+const getUser = vi.fn<() => Promise<{ data: { user: { id: string } | null } }>>();
+vi.mock("@/lib/auth", () => ({
+  requireRequestUser: async () => {
+    const res = await getUser();
+    if (!res.data.user) throw new Error("REDIRECT /login");
+    return res.data.user;
+  },
 }));
 
 const setOnboardingComplete = vi.fn();

@@ -812,11 +812,7 @@ export function SimulatedTerminal(rawProps: SimulatedTerminalProps): React.React
         {/* Traffic-light dots */}
         <div style={{ display: "inline-flex", gap: 7, flexShrink: 0 }}>
           {(
-            [
-              "var(--color-category-cybersec)",
-              "var(--color-warning)",
-              "var(--cosmetic-accent)",
-            ] as const
+            ["var(--color-state-danger)", "var(--color-warning)", "var(--cosmetic-accent)"] as const
           ).map((c, i) => (
             <span key={i} style={{ width: 11, height: 11, borderRadius: "50%", background: c }} />
           ))}

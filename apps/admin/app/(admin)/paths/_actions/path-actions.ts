@@ -3,8 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { auditLogRepository, prisma } from "@cyberlearn/db";
-import type { ContentStatus } from "@cyberlearn/db";
+import { auditLogRepository, pathRepository } from "@cyberlearn/db";
 import { AUDIT_ACTION } from "@cyberlearn/db/audit-actions";
 import { pathRefCodeSchema, UPLOADED_COVER_PREFIX } from "@cyberlearn/types";
 import { requireAdminAction } from "@/lib/auth";
@@ -62,24 +61,22 @@ export async function createPathAction(
   const orderedLessonIds = lessonIds.ids;
 
   try {
-    const path = await prisma.path.create({
-      data: {
-        ...data,
-        coverImageUrl: coverImageUrl !== "" ? (coverImageUrl ?? null) : null,
-        status: publishNow ? "PUBLISHED" : "DRAFT",
-        publishedAt: publishNow ? new Date() : null,
-        // 1-based, as the sync writes them; a new path has no module yet.
-        ...(orderedLessonIds.length > 0
-          ? {
-              lessons: {
-                create: orderedLessonIds.map((lessonId, index) => ({
-                  lessonId,
-                  position: index + 1,
-                })),
-              },
-            }
-          : {}),
-      },
+    const path = await pathRepository.createWithLessons({
+      ...data,
+      coverImageUrl: coverImageUrl !== "" ? (coverImageUrl ?? null) : null,
+      status: publishNow ? "PUBLISHED" : "DRAFT",
+      publishedAt: publishNow ? new Date() : null,
+      // 1-based, as the sync writes them; a new path has no module yet.
+      ...(orderedLessonIds.length > 0
+        ? {
+            lessons: {
+              create: orderedLessonIds.map((lessonId, index) => ({
+                lessonId,
+                position: index + 1,
+              })),
+            },
+          }
+        : {}),
     });
 
     await auditLogRepository.record({
@@ -103,8 +100,6 @@ export async function createPathAction(
   redirect(withSavedNotice("/paths", "created"));
 }
 
-// ── Update status ─────────────────────────────────────────────────────────────
-
 export async function updatePathStatusAction(
   pathId: string,
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED",
@@ -116,36 +111,16 @@ export async function updatePathStatusAction(
 
   const [admin, path] = await Promise.all([
     requireAdminAction(),
-    prisma.path.findUnique({
-      where: { id: pathId },
-      select: { id: true, status: true },
-    }),
+    pathRepository.findStatusById(pathId),
   ]);
   if (!path) return { error: "Parcours introuvable." };
 
-  const updateData: { status: ContentStatus; publishedAt?: Date } = { status };
-  if (status === "PUBLISHED") updateData.publishedAt = new Date();
-
-  await prisma.$transaction(async (tx) => {
-    await tx.path.update({ where: { id: pathId }, data: updateData });
-    await auditLogRepository.record(
-      {
-        actorId: admin.id,
-        action: AUDIT_ACTION.path.status,
-        targetType: "Path",
-        targetId: pathId,
-        metadata: { from: path.status, to: status },
-      },
-      tx,
-    );
-  });
+  await pathRepository.updateStatusWithAudit(pathId, path.status, status, admin.id);
 
   revalidatePath("/paths");
   revalidatePath("/paths/archives");
   return {};
 }
-
-// ── Delete ──────────────────────────────────────────────────────────────────────
 
 export interface DeletePathState {
   error?: string;
@@ -163,10 +138,7 @@ export async function deletePathAction(
   const parsed = z.guid().safeParse(pathId);
   if (!parsed.success) return { error: "Identifiant invalide." };
 
-  const path = await prisma.path.findUnique({
-    where: { id: parsed.data },
-    select: { id: true, title: true, status: true },
-  });
+  const path = await pathRepository.findForDelete(parsed.data);
 
   if (!path) return { error: "Parcours introuvable." };
   if (path.status === "PUBLISHED") {
@@ -174,7 +146,7 @@ export async function deletePathAction(
   }
 
   try {
-    await prisma.path.delete({ where: { id: parsed.data } });
+    await pathRepository.deleteById(parsed.data);
 
     await auditLogRepository.record({
       actorId: admin.id,

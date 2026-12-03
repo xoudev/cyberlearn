@@ -16,6 +16,7 @@ type Category = "ALL" | "CYBERSEC" | "DEV" | "NETWORK";
 export function PublicCatalogue({
   paths,
   member,
+  initialCategory = "ALL",
 }: {
   /** Each with its cover resolved on the server (lib/paths/cover.ts). */
   paths: (PublicCatalogPath & { coverSrc: string })[];
@@ -24,8 +25,10 @@ export function PublicCatalogue({
    * opens its path, and the words for a visitor about to sign up go.
    */
   member: boolean;
+  /** Optional initial category filter from the `?category=` query parameter. */
+  initialCategory?: Category;
 }): React.JSX.Element {
-  const [category, setCategory] = useState<Category>("ALL");
+  const [category, setCategory] = useState<Category>(initialCategory);
   const [search, setSearch] = useState("");
   const visiblePaths = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("fr");
@@ -44,7 +47,7 @@ export function PublicCatalogue({
       <section className="catalogue-heading" aria-labelledby="catalogue-title">
         <div>
           <p className="catalogue-heading__index">
-            {member ? "Apprendre / Parcours" : "Le catalogue Bastion"}
+            {member ? "Apprendre / Parcours" : "Catalogue CyberLearn"}
           </p>
           <h1 id="catalogue-title">
             Un cap.

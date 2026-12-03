@@ -50,9 +50,9 @@ function draw(name: string, props: Record<string, unknown>): ReactElement<Record
 const QUIZ = { question: "Quel port ?", options: ["80", "443"], correct: 1 };
 
 describe("the components a lesson can name", () => {
-  it("are every name the pipeline accepts, and fenced code", () => {
+  it("are every name the pipeline accepts, fenced code, and scrollable tables", () => {
     expect(Object.keys(LESSON_MDX_COMPONENTS).sort()).toEqual(
-      [...LESSON_COMPONENT_NAMES, "pre"].sort(),
+      [...LESSON_COMPONENT_NAMES, "pre", "table"].sort(),
     );
     expect(LESSON_MDX_COMPONENTS.pre).toBe(CodeBlock);
   });

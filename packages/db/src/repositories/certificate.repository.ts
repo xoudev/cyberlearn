@@ -471,4 +471,17 @@ export const certificateRepository = {
       },
     });
   },
+
+  /** Total certificates held by an account (settings data section). */
+  async countForUser(userId: string): Promise<number> {
+    return prisma.certificate.count({ where: { userId } });
+  },
+
+  /** Ownership + non-revoked check in a single query for PDF download. */
+  async findDownloadable(id: string, userId: string) {
+    return prisma.certificate.findFirst({
+      where: { id, userId, revokedAt: null },
+      select: { pdfStorageKey: true, path: { select: { title: true } } },
+    });
+  },
 };

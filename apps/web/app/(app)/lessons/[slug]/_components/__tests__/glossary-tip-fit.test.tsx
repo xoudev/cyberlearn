@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import React from "react";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readGlobalsCss } from "@/test/css";
 import {
   GLOSSARY_SHIFT_PROPERTY,
   GLOSSARY_TIP_MARGIN,
@@ -218,7 +217,7 @@ describe("GlossaryTipFit", () => {
 });
 
 describe("the stylesheet", () => {
-  const css = readFileSync(path.resolve(__dirname, "../../../../../globals.css"), "utf8");
+  const css = readGlobalsCss();
 
   it("reads the shift for the definition's left edge, zero by default", () => {
     expect(css).toMatch(

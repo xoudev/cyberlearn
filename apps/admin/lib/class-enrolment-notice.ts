@@ -1,4 +1,4 @@
-import { prisma } from "@cyberlearn/db";
+import { classRepository, notificationRepository, userRepository } from "@cyberlearn/db";
 import { sendClassEnrolledEmail } from "@cyberlearn/email";
 import { env } from "@/lib/env";
 import { learnerUrl } from "./learner-url";
@@ -28,28 +28,8 @@ export async function notifyEnrolledInClass(classId: string, userIds: string[]):
   if (userIds.length === 0) return;
 
   const [klass, users] = await Promise.all([
-    prisma.class.findUnique({
-      where: { id: classId },
-      select: {
-        name: true,
-        promotion: {
-          select: { name: true, establishment: { select: { name: true } } },
-        },
-        teachers: {
-          orderBy: { assignedAt: "asc" },
-          select: { teacher: { select: { displayName: true, username: true } } },
-        },
-      },
-    }),
-    prisma.user.findMany({
-      where: { id: { in: userIds } },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        preferences: { select: { emailNotifications: true } },
-      },
-    }),
+    classRepository.findNoticeContext(classId),
+    userRepository.findNotificationTargets(userIds),
   ]);
 
   if (!klass) return;
@@ -66,8 +46,8 @@ export async function notifyEnrolledInClass(classId: string, userIds: string[]):
       : `${establishmentName} · ${promotionName}.`;
 
   try {
-    await prisma.notification.createMany({
-      data: users.map((u) => ({
+    await notificationRepository.createMany(
+      users.map((u) => ({
         userId: u.id,
         type: "CLASS_ENROLLED" as const,
         title: `Tu as rejoint ${klass.name}`,
@@ -76,7 +56,7 @@ export async function notifyEnrolledInClass(classId: string, userIds: string[]):
         // now carries only the one-line mention beside the level.
         actionUrl: "/my-class",
       })),
-    });
+    );
   } catch (error) {
     logger.error({ scope: "class-enrolment", err: errorMessage(error) }, "notifications failed");
   }

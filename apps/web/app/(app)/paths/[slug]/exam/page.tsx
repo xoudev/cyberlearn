@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { pathRepository } from "@cyberlearn/db";
-import { requireUser } from "@cyberlearn/lib";
+import { requireRequestUser } from "@/lib/auth";
 import { examStatus } from "@/lib/exam/exam-service";
 import { visiblePathTitle } from "@/lib/paths/visible-title";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { ExamFlow } from "./_components/exam-flow";
 
 export async function generateMetadata({
@@ -23,8 +22,7 @@ export default async function ExamPage({
   params: Promise<{ slug: string }>;
 }): Promise<React.ReactElement> {
   const { slug } = await params;
-  const supabase = await getSupabaseServerClient();
-  const authUser = await requireUser(supabase);
+  const authUser = await requireRequestUser();
 
   const path = await pathRepository.findVisibleBySlug(slug, authUser.id);
   if (!path) notFound();

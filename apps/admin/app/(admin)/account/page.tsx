@@ -147,7 +147,14 @@ export default async function AccountPage(): Promise<React.ReactElement> {
           title={ACCOUNT_CARDS.signIn}
           action={
             password !== null ? (
-              <GhostLink href={password}>Changer le mot de passe</GhostLink>
+              <a
+                href={password}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="a-btn a-btn--ghost a-btn--sm"
+              >
+                Changer le mot de passe ↗
+              </a>
             ) : null
           }
         >

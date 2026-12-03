@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { classRepository, prisma } from "@cyberlearn/db";
+import { auditLogRepository, classRepository } from "@cyberlearn/db";
 import { requireRequestUser } from "@/lib/auth";
 import { checkLessonForSave, emDashInField, holdsNoEmDash } from "@cyberlearn/lib/mdx-authoring";
 import {
@@ -103,14 +103,12 @@ export async function createClassLessonAction(
     contentMdx: contentMdx.text,
   });
 
-  await prisma.auditLog.create({
-    data: {
-      actorId: user.id,
-      action: "class.lesson.create",
-      targetType: "Lesson",
-      targetId: created.id,
-      metadata: { classId, title: lesson.title },
-    },
+  await auditLogRepository.recordEvent({
+    actorId: user.id,
+    action: "class.lesson.create",
+    targetType: "Lesson",
+    targetId: created.id,
+    metadata: { classId, title: lesson.title },
   });
 
   revalidatePath("/my-class");
@@ -150,14 +148,12 @@ export async function deleteClassLessonAction(lessonId: string): Promise<{ ok: b
   if (!(await classRepository.canEditClassLesson(user.id, lessonId))) return { ok: false };
 
   await classRepository.deleteClassLesson(lessonId);
-  await prisma.auditLog.create({
-    data: {
-      actorId: user.id,
-      action: "class.lesson.delete",
-      targetType: "Lesson",
-      targetId: lessonId,
-      metadata: {},
-    },
+  await auditLogRepository.recordEvent({
+    actorId: user.id,
+    action: "class.lesson.delete",
+    targetType: "Lesson",
+    targetId: lessonId,
+    metadata: {},
   });
 
   revalidatePath("/my-class");

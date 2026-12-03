@@ -8,6 +8,7 @@ import { Select } from "@cyberlearn/ui";
 import { keepFormInput } from "@/lib/form-input";
 import { banUserAction, liftBanAction, type BanUserState } from "../../../_actions/user-actions";
 import { Card, Tag, type Tone } from "../../../_components/admin-ui";
+import { AdminConfirmForm } from "../../../_components/admin-confirmation";
 import { LiftReasonField } from "../../../_components/lift-reason-field";
 
 /**
@@ -108,7 +109,8 @@ export function BanForm({
             {active.reason}
           </p>
 
-          <form
+          <AdminConfirmForm
+            question="Lever le bannissement de ce compte ? Il pourra se reconnecter immédiatement."
             action={liftAction}
             onReset={keepFormInput}
             className="a-form"
@@ -119,11 +121,20 @@ export function BanForm({
             <button type="submit" disabled={liftPending} className="a-btn a-btn--ghost">
               {liftPending ? "Levée…" : "Lever le bannissement"}
             </button>
-            {liftState.error !== undefined && <p className="a-form-error">{liftState.error}</p>}
-          </form>
+            {liftState.error !== undefined && (
+              <p className="a-form-error" role="alert">
+                {liftState.error}
+              </p>
+            )}
+          </AdminConfirmForm>
         </>
       ) : (
-        <form action={banAction} onReset={keepFormInput} className="a-form">
+        <AdminConfirmForm
+          question="Confirmer le bannissement de ce compte ? Il sera déconnecté et recevra le motif par e-mail."
+          action={banAction}
+          onReset={keepFormInput}
+          className="a-form"
+        >
           <input type="hidden" name="userId" value={userId} />
 
           <label className="a-field">
@@ -160,13 +171,32 @@ export function BanForm({
             {banPending ? "Bannissement…" : "Bannir ce compte"}
           </button>
 
-          {banState.error !== undefined && <p className="a-form-error">{banState.error}</p>}
-        </form>
+          {banState.error !== undefined && (
+            <p className="a-form-error" role="alert">
+              {banState.error}
+            </p>
+          )}
+        </AdminConfirmForm>
       )}
 
       {history.length > 0 && (
-        <div className="a-table-wrap" style={{ marginTop: 20 }}>
+        <div
+          className="a-table-wrap"
+          role="region"
+          aria-label="Historique des bannissements"
+          tabIndex={0}
+          style={{ marginTop: 20 }}
+        >
           <table className="a-table">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Motif</th>
+                <th scope="col" style={{ textAlign: "right" }}>
+                  Issue
+                </th>
+              </tr>
+            </thead>
             <tbody>
               {history.map((entry) => (
                 <tr key={entry.id}>

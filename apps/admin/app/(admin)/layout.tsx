@@ -64,6 +64,9 @@ export default async function AdminLayout({
 
   return (
     <div className="admin-console" style={{ background: "var(--a-bg)", minHeight: "100vh" }}>
+      <a href="#contenu" className="a-skip-link">
+        Aller au contenu
+      </a>
       <AdminShellClient>
         <AdminTopbar
           avatarSrc={avatarSrc}
@@ -82,7 +85,9 @@ export default async function AdminLayout({
           email={admin.email ?? ""}
           counts={counts}
         />
-        <div className="admin-content-area">{children}</div>
+        <div id="contenu" tabIndex={-1} className="admin-content-area">
+          {children}
+        </div>
       </AdminShellClient>
     </div>
   );

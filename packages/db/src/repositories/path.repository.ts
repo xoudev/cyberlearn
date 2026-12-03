@@ -1,3 +1,4 @@
+import { AUDIT_ACTION } from "../audit-actions.js";
 import { prisma } from "../prisma.js";
 import type { ContentStatus, Prisma, ProgressStatus } from "@prisma/client";
 import { planPathLessons, POSITION_PARKING } from "./path-lessons.js";
@@ -579,5 +580,113 @@ export const pathRepository = {
       update: {},
       select: { status: true, certificateId: true, certificate: { select: { revokedAt: true } } },
     });
+  },
+
+  /** Reads identity, status and publication date before editing a path in the console. */
+  async findForConsoleEditCheck(id: string) {
+    return prisma.path.findUnique({
+      where: { id },
+      select: { id: true, refCode: true, slug: true, status: true, publishedAt: true },
+    });
+  },
+
+  /** Checks whether another path already holds the given refCode or slug. */
+  async findConflicts(
+    id: string,
+    checks: { refCode?: string; slug?: string },
+  ): Promise<{ refCodeConflict: boolean; slugConflict: boolean }> {
+    const [refConflict, slugConflict] = await Promise.all([
+      checks.refCode !== undefined
+        ? prisma.path.findFirst({
+            where: { refCode: checks.refCode, NOT: { id } },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+      checks.slug !== undefined
+        ? prisma.path.findFirst({
+            where: { slug: checks.slug, NOT: { id } },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+    ]);
+    return { refCodeConflict: refConflict !== null, slugConflict: slugConflict !== null };
+  },
+
+  /** Updates a path, reconciles its ordered lessons, and writes the audit log atomically. */
+  async updateWithLessonsAndAudit(input: {
+    id: string;
+    data: Prisma.PathUpdateInput;
+    orderedLessonIds: readonly string[];
+    actorId: string;
+    auditMetadata: Prisma.InputJsonObject;
+    timeoutMs?: number;
+  }): Promise<void> {
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.path.update({ where: { id: input.id }, data: input.data });
+        await this.replaceLessons(input.id, input.orderedLessonIds, tx);
+        await tx.auditLog.create({
+          data: {
+            actorId: input.actorId,
+            action: AUDIT_ACTION.path.update,
+            targetType: "Path",
+            targetId: input.id,
+            metadata: input.auditMetadata,
+          },
+        });
+      },
+      input.timeoutMs !== undefined ? { timeout: input.timeoutMs } : undefined,
+    );
+  },
+
+  /** Creates a new path with its initial ordered lessons from the console. */
+  async createWithLessons(data: Prisma.PathCreateInput) {
+    return prisma.path.create({ data });
+  },
+
+  /** Reads a path's current publication status. */
+  async findStatusById(id: string): Promise<{ id: string; status: ContentStatus } | null> {
+    return prisma.path.findUnique({
+      where: { id },
+      select: { id: true, status: true },
+    });
+  },
+
+  /** Updates a path's status and records the transition in the audit log atomically. */
+  async updateStatusWithAudit(
+    pathId: string,
+    fromStatus: ContentStatus,
+    status: ContentStatus,
+    actorId: string,
+  ): Promise<void> {
+    const updateData: { status: ContentStatus; publishedAt?: Date } = { status };
+    if (status === "PUBLISHED") updateData.publishedAt = new Date();
+    await prisma.$transaction(async (tx) => {
+      await tx.path.update({ where: { id: pathId }, data: updateData });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: AUDIT_ACTION.path.status,
+          targetType: "Path",
+          targetId: pathId,
+          metadata: { from: fromStatus, to: status },
+        },
+      });
+    });
+  },
+
+  /** Reads a path's title and status before console deletion. */
+  async findForDelete(
+    id: string,
+  ): Promise<{ id: string; title: string; status: ContentStatus } | null> {
+    return prisma.path.findUnique({
+      where: { id },
+      select: { id: true, title: true, status: true },
+    });
+  },
+
+  /** Deletes a path by ID. */
+  async deleteById(id: string): Promise<void> {
+    await prisma.path.delete({ where: { id } });
   },
 };

@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import * as Sentry from "@sentry/nextjs";
 import { createSupabaseServerClient } from "@cyberlearn/db/supabase/server";
-import { deleteAccount, prisma } from "@cyberlearn/db";
+import { accountDeletionRepository, deleteAccount } from "@cyberlearn/db";
 import { cookies } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { errorMessage } from "@cyberlearn/lib/logger";
+import { extractClientIp } from "@/lib/rate-limit";
 import { requestLogger } from "@/lib/request-logger";
 
 // base64url alphabet only - rejects any value that can't be a valid token
@@ -23,20 +24,28 @@ const tokenParamSchema = z
  * which silently destroyed accounts. The destructive step is POST below,
  * reached from a form the account holder actually submits.
  */
+function noStoreRedirect(url: URL, status?: number): NextResponse {
+  const res =
+    status === undefined ? NextResponse.redirect(url) : NextResponse.redirect(url, status);
+  res.headers.set("Cache-Control", "private, no-store");
+  res.headers.set("Referrer-Policy", "no-referrer");
+  return res;
+}
+
 export function GET(request: NextRequest): NextResponse {
   const origin = new URL(request.url).origin;
   const rawToken = request.nextUrl.searchParams.get("token");
 
   if (!rawToken) {
-    return NextResponse.redirect(new URL("/account/delete/error?reason=missing", origin));
+    return noStoreRedirect(new URL("/account/delete/error?reason=missing", origin));
   }
   if (!tokenParamSchema.safeParse(rawToken).success) {
-    return NextResponse.redirect(new URL("/account/delete/error?reason=invalid", origin));
+    return noStoreRedirect(new URL("/account/delete/error?reason=invalid", origin));
   }
 
   const confirmPage = new URL("/account/delete/confirm", origin);
   confirmPage.searchParams.set("token", rawToken);
-  return NextResponse.redirect(confirmPage);
+  return noStoreRedirect(confirmPage);
 }
 
 /** The confirmation page submits a form; the query string stays supported. */
@@ -58,48 +67,41 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const origin = new URL(request.url).origin;
   const rawToken = await readToken(request);
 
-  // ── 1. Validate query param ──────────────────────────────────────────────
   if (!rawToken) {
-    return NextResponse.redirect(new URL("/account/delete/error?reason=missing", origin), 303);
+    return noStoreRedirect(new URL("/account/delete/error?reason=missing", origin), 303);
   }
 
   const parsed = tokenParamSchema.safeParse(rawToken);
   if (!parsed.success) {
-    return NextResponse.redirect(new URL("/account/delete/error?reason=invalid", origin), 303);
+    return noStoreRedirect(new URL("/account/delete/error?reason=invalid", origin), 303);
   }
 
-  // ── 2. Hash and look up ──────────────────────────────────────────────────
   const tokenHash = createHash("sha256").update(parsed.data).digest("hex");
 
-  const record = await prisma.accountDeletionToken.findUnique({
-    where: { tokenHash },
-    select: { id: true, userId: true, expiresAt: true, usedAt: true },
-  });
+  const now = new Date();
+  const record = await accountDeletionRepository.findByTokenHash(tokenHash);
 
   if (!record) {
-    return NextResponse.redirect(new URL("/account/delete/error?reason=invalid", origin), 303);
+    return noStoreRedirect(new URL("/account/delete/error?reason=invalid", origin), 303);
   }
-  if (record.expiresAt < new Date()) {
-    return NextResponse.redirect(new URL("/account/delete/error?reason=expired", origin), 303);
+  if (record.expiresAt < now) {
+    return noStoreRedirect(new URL("/account/delete/error?reason=expired", origin), 303);
   }
   if (record.usedAt !== null) {
-    return NextResponse.redirect(new URL("/account/delete/error?reason=used", origin), 303);
+    return noStoreRedirect(new URL("/account/delete/error?reason=used", origin), 303);
   }
 
-  // ── 3. Consume token before deletion - prevents double-fire on retried requests ──
-  await prisma.accountDeletionToken.update({
-    where: { id: record.id },
-    data: { usedAt: new Date() },
-  });
+  // Atomic consume: two concurrent POSTs cannot both run deleteAccount.
+  const consumed = await accountDeletionRepository.consumeToken(record.id, now);
+  if (!consumed) {
+    return noStoreRedirect(new URL("/account/delete/error?reason=used", origin), 303);
+  }
 
-  // ── 4. Extract metadata ──────────────────────────────────────────────────
-  const forwarded = request.headers.get("x-forwarded-for");
-  const rawIp = forwarded ? (forwarded.split(",")[0]?.trim() ?? "unknown") : "unknown";
+  const rawIp = extractClientIp(request.headers);
   const rawUserAgent = request.headers.get("user-agent") ?? "";
 
-  // ── 5. Erase the account (app data, files, and the auth identity) ────────
-  // deleteAccount owns all three now, so the console's delete button cannot
-  // erase a different amount than this route does.
+  // deleteAccount owns app data, files, and the auth identity, so the console's
+  // delete button cannot erase a different amount than this route does.
   let summary;
   try {
     summary = await deleteAccount(record.userId, {
@@ -112,31 +114,33 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   } catch (err) {
     const log = await requestLogger();
     log.error({ scope: "delete/confirm", err: errorMessage(err) }, "deleteAccount failed");
-    return NextResponse.redirect(new URL("/account/delete/error?reason=internal", origin), 303);
+    return noStoreRedirect(new URL("/account/delete/error?reason=internal", origin), 303);
   }
 
-  // ── 6. The data is gone either way; a surviving identity is a loose end ──
-  // deleteAccount has already written the audit row and reported it. What is
-  // left to decide here is what the person is shown, and they are told, because
-  // an identity that can still sign in is something they would want to know.
+  // deleteAccount has already written the audit row and reported it; an auth
+  // identity that survived erasure is surfaced explicitly to the user.
   if (!summary.authIdentityDeleted) {
-    return NextResponse.redirect(
+    return noStoreRedirect(
       new URL("/account/delete/error?reason=auth_cleanup_failed", origin),
       303,
     );
   }
 
-  // ── 7. Sign out - wipes session cookies so the deleted user can't keep browsing ──
-  const cookieStore = await cookies();
-  const supabase = createSupabaseServerClient({
-    getAll: () => cookieStore.getAll(),
-    setAll: (toSet) => {
-      toSet.forEach(({ name, value, options }) => {
-        cookieStore.set(name, value, options);
-      });
-    },
-  });
-  await supabase.auth.signOut();
+  // Wipe session cookies so the deleted user cannot keep browsing.
+  try {
+    const cookieStore = await cookies();
+    const supabase = createSupabaseServerClient({
+      getAll: () => cookieStore.getAll(),
+      setAll: (toSet) => {
+        for (const { name, value, options } of toSet) {
+          cookieStore.set(name, value, options);
+        }
+      },
+    });
+    await supabase.auth.signOut();
+  } catch {
+    // Non-fatal: the account is already deleted
+  }
 
-  return NextResponse.redirect(new URL("/account/delete/success", origin), 303);
+  return noStoreRedirect(new URL("/account/delete/success", origin), 303);
 }

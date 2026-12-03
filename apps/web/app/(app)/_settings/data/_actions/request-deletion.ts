@@ -2,9 +2,9 @@
 
 import { headers } from "next/headers";
 import { z } from "zod";
-import { prisma } from "@cyberlearn/db";
+import { userRepository } from "@cyberlearn/db";
 import { requireRequestUser } from "@/lib/auth";
-import { checkAccountDeletionRequest } from "@/lib/rate-limit";
+import { checkAccountDeletionRequest, extractClientIp } from "@/lib/rate-limit";
 import { requestDeletion } from "@/lib/rgpd/request-deletion";
 
 const formSchema = z.object({
@@ -36,15 +36,11 @@ export async function requestDeletionAction(
     };
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: authUser.id },
-    select: { id: true, email: true, displayName: true },
-  });
+  const user = await userRepository.findDeletionContact(authUser.id);
   if (!user) return { error: "Utilisateur introuvable." };
 
   const headersList = await headers();
-  const forwarded = headersList.get("x-forwarded-for");
-  const ip = forwarded ? (forwarded.split(",")[0]?.trim() ?? "unknown") : "unknown";
+  const ip = extractClientIp(headersList);
   const userAgent = headersList.get("user-agent") ?? "";
 
   const result = await requestDeletion(

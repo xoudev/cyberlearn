@@ -17,9 +17,7 @@ vi.mock("@cyberlearn/db", () => ({
   moderationRepository: { findSubject: m.findSubject, applyOutcome: m.applyOutcome },
   banRepository: { issue: m.issue },
   auditLogRepository: { record: m.record },
-  prisma: {
-    notification: { create: m.notificationCreate },
-  },
+  notificationRepository: { create: m.notificationCreate },
 }));
 vi.mock("@cyberlearn/email", () => ({
   sendBanNoticeEmail: m.sendBanNoticeEmail,

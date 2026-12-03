@@ -12,7 +12,25 @@ export const metadata: Metadata = {
   ...pageAddress("/catalogue"),
 };
 
-export default async function CataloguePage(): Promise<React.JSX.Element> {
+const VALID_CATEGORIES = new Set(["ALL", "CYBERSEC", "DEV", "NETWORK"] as const);
+type InitialCategory = "ALL" | "CYBERSEC" | "DEV" | "NETWORK";
+
+function parseInitialCategory(raw: string | string[] | undefined): InitialCategory {
+  const value = typeof raw === "string" ? raw.toUpperCase() : "";
+  if (VALID_CATEGORIES.has(value as InitialCategory)) {
+    // Narrowed against the static allowlist above.
+    return value as InitialCategory;
+  }
+  return "ALL";
+}
+
+export default async function CataloguePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string | string[] }>;
+}): Promise<React.JSX.Element> {
+  const params = await searchParams;
+  const initialCategory = parseInitialCategory(params.category);
   let paths: PublicCatalogPath[] = [];
   try {
     paths = await statsRepository.findPublicCatalog();
@@ -31,6 +49,7 @@ export default async function CataloguePage(): Promise<React.JSX.Element> {
   return (
     <PublicCatalogue
       member={member}
+      initialCategory={initialCategory}
       paths={paths.map((path, index) => ({
         ...path,
         coverSrc: covers[index] ?? `/covers/paths/category-dev.svg`,

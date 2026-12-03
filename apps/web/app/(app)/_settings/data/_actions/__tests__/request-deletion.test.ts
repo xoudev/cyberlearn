@@ -15,21 +15,21 @@ vi.stubEnv("IP_SALT", "action-test-salt-that-is-at-least-32-chars");
 const {
   mockRequireRequestUser,
   mockCheckDeletion,
-  mockPrisma,
+  mockFindDeletionContact,
   mockRequestDeletion,
   mockRevalidatePath,
   mockHeaders,
 } = vi.hoisted(() => {
   const mockRequireRequestUser = vi.fn();
   const mockCheckDeletion = vi.fn();
-  const mockPrisma = { user: { findUnique: vi.fn() } };
+  const mockFindDeletionContact = vi.fn();
   const mockRequestDeletion = vi.fn();
   const mockRevalidatePath = vi.fn();
   const mockHeaders = vi.fn();
   return {
     mockRequireRequestUser,
     mockCheckDeletion,
-    mockPrisma,
+    mockFindDeletionContact,
     mockRequestDeletion,
     mockRevalidatePath,
     mockHeaders,
@@ -37,19 +37,25 @@ const {
 });
 
 vi.mock("@/lib/auth", () => ({ requireRequestUser: mockRequireRequestUser }));
-vi.mock("@/lib/rate-limit", () => ({ checkAccountDeletionRequest: mockCheckDeletion }));
-vi.mock("@cyberlearn/db", () => ({ prisma: mockPrisma }));
+vi.mock("@/lib/rate-limit", () => ({
+  checkAccountDeletionRequest: mockCheckDeletion,
+  extractClientIp: (h: { get: (k: string) => string | null }) =>
+    h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown",
+}));
+vi.mock("@cyberlearn/db", () => ({
+  userRepository: { findDeletionContact: mockFindDeletionContact },
+}));
 vi.mock("@/lib/rgpd/request-deletion", () => ({ requestDeletion: mockRequestDeletion }));
 vi.mock("next/cache", () => ({ revalidatePath: mockRevalidatePath }));
 vi.mock("next/headers", () => ({
   headers: mockHeaders,
 }));
 
-// ── Import after mocks ────────────────────────────────────────────────────────
+// Import after mocks
 
 const { requestDeletionAction } = await import("../request-deletion");
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+// Helpers
 
 const MOCK_AUTH_USER = { id: randomUUID() };
 const MOCK_DB_USER = {
@@ -86,12 +92,12 @@ function makeHeadersList(
   };
 }
 
-// ── Setup ─────────────────────────────────────────────────────────────────────
+// Setup
 
 beforeEach(() => {
   mockRequireRequestUser.mockResolvedValue(MOCK_AUTH_USER);
   mockCheckDeletion.mockResolvedValue(PASS);
-  mockPrisma.user.findUnique.mockResolvedValue(MOCK_DB_USER);
+  mockFindDeletionContact.mockResolvedValue(MOCK_DB_USER);
   mockRequestDeletion.mockResolvedValue({ success: true, expiresAt: EXPIRES_AT });
   mockRevalidatePath.mockReturnValue(undefined);
   mockHeaders.mockResolvedValue(makeHeadersList());
@@ -101,7 +107,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-// ── Tests ─────────────────────────────────────────────────────────────────────
+// Tests
 
 describe("requestDeletionAction - form validation", () => {
   it("returns error when confirmation is not SUPPRIMER", async () => {
@@ -138,7 +144,7 @@ describe("requestDeletionAction - rate limit", () => {
 
 describe("requestDeletionAction - user not found", () => {
   it("returns error when DB user does not exist", async () => {
-    mockPrisma.user.findUnique.mockResolvedValueOnce(null);
+    mockFindDeletionContact.mockResolvedValueOnce(null);
     const result = await requestDeletionAction({}, makeFormData("SUPPRIMER"));
     expect(result.error).toBe("Utilisateur introuvable.");
   });

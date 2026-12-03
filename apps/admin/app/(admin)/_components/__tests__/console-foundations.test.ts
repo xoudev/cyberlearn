@@ -361,7 +361,7 @@ describe("the content status", () => {
     ]);
     for (const form of [
       join(ADMIN, "lessons", "[id]", "_components", "lesson-studio.tsx"),
-      join(ADMIN, "paths", "[id]", "edit", "_components", "EditPathClient.tsx"),
+      join(ADMIN, "paths", "_components", "path-form", "path-editor-form.tsx"),
     ]) {
       expect(readFileSync(form, "utf8"), where(form)).toContain("options={CONTENT_STATUS_OPTIONS}");
     }

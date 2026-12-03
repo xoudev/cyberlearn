@@ -5,6 +5,7 @@ import {
   startOfEsNode,
   startOfNode,
 } from "./attributes.js";
+import { isLessonComponentName } from "./names.js";
 
 /**
  * Values between a lesson's braces, never code.
@@ -81,12 +82,101 @@ function visit(node: unknown): void {
   for (const child of node.children ?? []) visit(child);
 }
 
+/** Safe lowercase HTML tags allowed inside MDX prose alongside lesson components. */
+const SAFE_HTML_TAGS = new Set([
+  "a",
+  "abbr",
+  "b",
+  "blockquote",
+  "br",
+  "caption",
+  "code",
+  "col",
+  "colgroup",
+  "dd",
+  "del",
+  "details",
+  "dfn",
+  "div",
+  "dl",
+  "dt",
+  "em",
+  "figcaption",
+  "figure",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "hr",
+  "i",
+  "img",
+  "ins",
+  "kbd",
+  "li",
+  "mark",
+  "ol",
+  "p",
+  "pre",
+  "q",
+  "s",
+  "samp",
+  "small",
+  "span",
+  "strong",
+  "sub",
+  "summary",
+  "sup",
+  "table",
+  "tbody",
+  "td",
+  "tfoot",
+  "th",
+  "thead",
+  "tr",
+  "u",
+  "ul",
+  "var",
+  "wbr",
+]);
+
+const FORBIDDEN_ATTRS = new Set(["dangerouslysetinnerhtml", "srcdoc", "formaction", "style"]);
+const URL_ATTRS = new Set(["href", "src", "action", "xlink:href"]);
+const SAFE_URL_SCHEME = /^(https?:|mailto:|\/|#)/i;
+
+function isForbiddenAttr(attributeName: string): boolean {
+  const lower = attributeName.toLowerCase();
+  if (FORBIDDEN_ATTRS.has(lower)) return true;
+  return /^on[a-z]+$/.test(lower);
+}
+
+function isUnsafeUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (trimmed === "") return false;
+  // Relative paths without scheme (no colon before first slash/query/hash) are safe.
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return false;
+  return !SAFE_URL_SCHEME.test(trimmed);
+}
+
 function checkElement(element: MdNode): void {
   const name = element.name ?? "";
   // <a.b> reads a property of whatever `a` is; a lesson only uses plain tags.
   if (/[.:]/.test(name)) {
     throw new LessonMdxValueError(
       `La balise <${name}> n'est pas acceptée dans une leçon.`,
+      startOfNode(element),
+    );
+  }
+
+  // Lowercase HTML tags must be in the safe Markdown subset; uppercase tags
+  // must be registered lesson components (or pass through for check.ts's
+  // component-name check when custom uppercase names appear in tests).
+  const firstChar = name.charAt(0);
+  const isLowercase = firstChar !== "" && firstChar === firstChar.toLowerCase();
+  if (isLowercase && !SAFE_HTML_TAGS.has(name) && !isLessonComponentName(name)) {
+    throw new LessonMdxValueError(
+      `La balise HTML <${name}> n'est pas autorisée dans une leçon.`,
       startOfNode(element),
     );
   }
@@ -107,8 +197,24 @@ function checkElement(element: MdNode): void {
       name: string;
       value: unknown;
     };
+    const at = startOfNode(attribute) ?? startOfNode(element);
+    if (isForbiddenAttr(attributeName)) {
+      throw new LessonMdxValueError(
+        `<${name}>, attribut « ${attributeName} » : cet attribut n'est pas autorisé dans une leçon.`,
+        at,
+      );
+    }
+    if (typeof value === "string") {
+      if (URL_ATTRS.has(attributeName.toLowerCase()) && isUnsafeUrl(value)) {
+        throw new LessonMdxValueError(
+          `<${name}>, attribut « ${attributeName} » : seules les adresses https://, http://, mailto: ou relatives sont autorisées.`,
+          at,
+        );
+      }
+      continue;
+    }
     if (typeof value !== "object" || value === null) continue;
-    checkAttributeValue(name, attributeName, value, startOfNode(attribute) ?? startOfNode(element));
+    checkAttributeValue(name, attributeName, value, at);
   }
 }
 
@@ -131,6 +237,23 @@ function checkAttributeValue(
   const problem = problemIn(statement.expression as EsNode);
   if (problem !== null) {
     throw new LessonMdxValueError(`${where} : ${problem.text}`, startOfEsNode(problem.node) ?? at);
+  }
+  if (URL_ATTRS.has(attribute.toLowerCase())) {
+    const expr = statement.expression as EsNode;
+    const rawUrl =
+      expr.type === "Literal" && typeof expr.value === "string"
+        ? expr.value
+        : expr.type === "TemplateLiteral" && Array.isArray(expr.quasis)
+          ? (expr.quasis as { value?: { cooked?: string } }[])
+              .map((q) => q.value?.cooked ?? "")
+              .join("")
+          : null;
+    if (rawUrl !== null && isUnsafeUrl(rawUrl)) {
+      throw new LessonMdxValueError(
+        `${where} : seules les adresses https://, http://, mailto: ou relatives sont autorisées.`,
+        at,
+      );
+    }
   }
 }
 

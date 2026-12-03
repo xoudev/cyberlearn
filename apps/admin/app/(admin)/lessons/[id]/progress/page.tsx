@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { lessonQuizRepository } from "@cyberlearn/db";
 import { extractLessonQuizzes } from "@cyberlearn/lib/mdx-quizzes";
 import { lessonDropoff, STALL_DAYS } from "@cyberlearn/lib/quiz/dropoff";
-import { KpiCard, PageHeader } from "../../../_components/admin-ui";
+import { KpiCard, PageHeader, Tag } from "../../../_components/admin-ui";
 import { DataGrid, type GridRow } from "../../../_components/data-grid";
 import {
   LESSON_CRUMBS,
@@ -49,70 +49,74 @@ export default async function LessonProgressPage({
     now: new Date(),
   });
 
-  const rows: GridRow[] = [
-    {
-      id: "before",
-      cells: [
-        <span key="n" className="mono" style={muted}>
-          -
-        </span>,
-        <span key="q" style={muted}>
-          Avant le premier quiz
-        </span>,
-        <span key="a" style={muted}>
-          -
-        </span>,
-        <span key="c" style={muted}>
-          -
-        </span>,
-        <b key="s" className="mono">
-          {funnel.stoppedBeforeFirst}
-        </b>,
-      ],
-      search: "avant le premier quiz",
-      sort: [0, "", -1, -1, funnel.stoppedBeforeFirst],
-    },
-    ...funnel.steps.map(
-      (step): GridRow => ({
-        id: step.id,
-        cells: [
-          <span key="n" className="mono">
-            {step.position}
-          </span>,
-          <span key="q" style={{ display: "block", maxWidth: 560, whiteSpace: "normal" }}>
-            {step.question}
-          </span>,
-          <span key="a" className="mono">
-            {step.answered}{" "}
-            <span style={muted}>({share(step.answered, funnel.started)} des inscrits)</span>
-          </span>,
-          <span
-            key="c"
-            className="mono"
-            style={{
-              color:
-                step.answered > 0 && step.correct / step.answered < 0.5
-                  ? "var(--a-danger)"
-                  : undefined,
-            }}
-          >
-            {share(step.correct, step.answered)}
-          </span>,
-          <b key="s" className="mono">
-            {step.stoppedAfter}
-          </b>,
-        ],
-        search: step.question.toLowerCase(),
-        sort: [
-          step.position,
-          step.question,
-          step.answered,
-          step.answered === 0 ? -1 : step.correct / step.answered,
-          step.stoppedAfter,
-        ],
-      }),
-    ),
-  ];
+  const rows: GridRow[] =
+    funnel.steps.length === 0
+      ? []
+      : [
+          {
+            id: "before",
+            cells: [
+              <span key="n" className="mono" style={muted}>
+                -
+              </span>,
+              <span key="q" style={muted}>
+                Avant le premier quiz
+              </span>,
+              <span key="a" style={muted}>
+                -
+              </span>,
+              <span key="c" style={muted}>
+                -
+              </span>,
+              <b key="s" className="mono">
+                {funnel.stoppedBeforeFirst}
+              </b>,
+            ],
+            search: "avant le premier quiz",
+            sort: [0, "", -1, -1, funnel.stoppedBeforeFirst],
+          },
+          ...funnel.steps.map((step): GridRow => {
+            const lowSuccess = step.answered > 0 && step.correct / step.answered < 0.5;
+            return {
+              id: step.id,
+              cells: [
+                <span key="n" className="mono">
+                  {step.position}
+                </span>,
+                <span key="q" style={{ display: "block", maxWidth: 560, whiteSpace: "normal" }}>
+                  {step.question}
+                </span>,
+                <span key="a" className="mono">
+                  {step.answered}{" "}
+                  <span style={muted}>({share(step.answered, funnel.started)} des inscrits)</span>
+                </span>,
+                <span
+                  key="c"
+                  style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
+                >
+                  <span
+                    className="mono"
+                    style={{ color: lowSuccess ? "var(--a-danger)" : undefined }}
+                  >
+                    {share(step.correct, step.answered)}
+                  </span>
+                  {lowSuccess && <Tag tone="danger">Faible</Tag>}
+                </span>,
+                <b key="s" className="mono">
+                  {step.stoppedAfter}
+                </b>,
+              ],
+              search: step.question.toLowerCase(),
+              sort: [
+                step.position,
+                step.question,
+                step.answered,
+                step.answered === 0 ? -1 : step.correct / step.answered,
+                step.stoppedAfter,
+              ],
+            };
+          }),
+        ];
 
   return (
     <main className="a-page">

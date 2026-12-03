@@ -60,12 +60,10 @@ async function main(): Promise<void> {
     return;
   }
 
-  // 1. Hard delete the user rows. Cascade handles dependent tables; SET NULL
-  //    relations (certificates, ratings, Q&A, contact tickets) get nulled.
+  // Cascade handles dependent tables; SET NULL relations get nulled below.
   const deletedUsers = await prisma.user.deleteMany({ where: { id: { in: ids } } });
 
-  // 2. Remove the now-orphaned anonymized rows for a truly clean slate.
-  //    Answers reference questions, so delete answers before questions.
+  // Answers reference questions, so delete answers before questions.
   const answers = await prisma.lessonAnswer.deleteMany({ where: { userId: null } });
   const questions = await prisma.lessonQuestion.deleteMany({ where: { userId: null } });
   const ratings = await prisma.rating.deleteMany({ where: { userId: null } });
@@ -81,7 +79,6 @@ async function main(): Promise<void> {
     contactTickets: tickets.count,
   });
 
-  // 3. Delete the Supabase Auth accounts so they can no longer authenticate.
   let admin: ReturnType<typeof createSupabaseAdminClient> | null = null;
   try {
     admin = createSupabaseAdminClient();

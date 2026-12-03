@@ -165,6 +165,28 @@ export const auditLogRepository = {
     });
   },
 
+  /**
+   * Writes a non-console site event (e.g. teacher class content, GDPR export)
+   * with optional pseudonymised IP address.
+   */
+  async recordEvent(entry: {
+    actorId: string;
+    action: string;
+    targetType: string;
+    targetId: string | null;
+    metadata?: Prisma.InputJsonObject | undefined;
+    ipAddress?: string | undefined;
+  }): Promise<void> {
+    const { metadata, ipAddress, ...row } = entry;
+    await prisma.auditLog.create({
+      data: {
+        ...row,
+        ...(metadata !== undefined ? { metadata } : {}),
+        ...(ipAddress !== undefined ? { ipAddress } : {}),
+      },
+    });
+  },
+
   /** One page of the log under a filter. */
   async list(query: AuditQuery): Promise<ConsoleSlice<AuditRow>> {
     const where = auditWhere(query.filter);

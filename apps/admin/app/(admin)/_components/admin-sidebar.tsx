@@ -218,7 +218,11 @@ export function AdminSidebar({
   const renderItem = (item: ConsoleSection): React.ReactElement => {
     const count = item.count !== undefined ? counts[item.count] : null;
     const isActive = item.href === activeHref;
-    const isAlert = item.href === "/tickets" && (count ?? 0) > 0;
+    const isAlert =
+      (item.href === "/tickets" ||
+        item.href === "/messages" ||
+        item.href === "/moderation/reports") &&
+      (count ?? 0) > 0;
     return (
       <Link
         key={item.href}

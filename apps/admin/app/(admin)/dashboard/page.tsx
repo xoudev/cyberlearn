@@ -1,7 +1,12 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { statsRepository, ticketRepository } from "@cyberlearn/db";
+import {
+  contentReportRepository,
+  messageRepository,
+  statsRepository,
+  ticketRepository,
+} from "@cyberlearn/db";
 import { auditActorName } from "@/lib/audit-export";
 import { consoleDateFormat } from "@/lib/console-time";
 import { roleLabel, roleTone } from "@/lib/roles";
@@ -84,9 +89,11 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
   const oneWeekAgo = new Date(now - WEEK_MS);
   const oneMonthAgo = new Date(now - 30 * 24 * 60 * 60 * 1000);
 
-  const [board, awaitingTickets, sentry] = await Promise.all([
+  const [board, awaitingTickets, unreadMessages, openReports, sentry] = await Promise.all([
     statsRepository.findConsoleDashboard({ horizon, oneWeekAgo, oneMonthAgo }),
     ticketRepository.countAwaitingReply(),
+    messageRepository.teamUnreadCount(),
+    contentReportRepository.countOpenContents(),
     // Never fatal: it returns a state rather than throwing, so a Sentry
     // outage cannot take the console's dashboard with it.
     fetchSentryIssues(),
@@ -140,10 +147,21 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
             {awaitingTickets} réponse{awaitingTickets !== 1 ? "s" : ""} en attente ·{" "}
             {criticalTickets} ticket{criticalTickets !== 1 ? "s" : ""} critique
             {criticalTickets !== 1 ? "s" : ""} actif{criticalTickets !== 1 ? "s" : ""} ·{" "}
-            {statusCount("DRAFT")} brouillon{statusCount("DRAFT") !== 1 ? "s" : ""}.
+            {statusCount("DRAFT")} brouillon{statusCount("DRAFT") !== 1 ? "s" : ""}
+            {unreadMessages > 0
+              ? ` · ${String(unreadMessages)} message${unreadMessages > 1 ? "s" : ""} non lu${unreadMessages > 1 ? "s" : ""}`
+              : ""}
+            {openReports > 0
+              ? ` · ${String(openReports)} signalement${openReports > 1 ? "s" : ""} ouvert${openReports > 1 ? "s" : ""}`
+              : ""}
+            .
           </p>
         </div>
-        <Link href="/tickets">Consulter les tickets ↗</Link>
+        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
+          <Link href="/tickets">Consulter les tickets</Link>
+          {unreadMessages > 0 && <Link href="/messages">Lire les messages</Link>}
+          {openReports > 0 && <Link href="/moderation/reports">Voir les signalements</Link>}
+        </div>
       </section>
 
       <div className="a-kpi-grid">
@@ -243,7 +261,7 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
       <div className="a-split">
         <Card
           title={DASHBOARD_CARDS.activity}
-          action={<CardLink href="/audit">Audit log →</CardLink>}
+          action={<CardLink href="/audit">Journal d&apos;audit</CardLink>}
         >
           {recentLogs.length === 0 ? (
             <p
@@ -303,63 +321,83 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
         </Card>
 
         <div style={{ display: "grid", gap: 18, alignContent: "start" }}>
-          <Card title={DASHBOARD_CARDS.newUsers} action={<CardLink href="/users">Tous →</CardLink>}>
-            <div className="a-table-wrap">
-              <table className="a-table">
-                <thead>
-                  <tr>
-                    {RECENT_USER_COLUMNS.map((column) => (
-                      <th
-                        key={column.label}
-                        style={column.align === "right" ? { textAlign: "right" } : undefined}
-                      >
-                        {column.label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentUsers.map((u, index) => {
-                    const uname = u.username ?? u.email.split("@")[0] ?? "anon";
-                    return (
-                      <tr key={u.id}>
-                        <td>
-                          <Link href={`/users/${u.id}`} className="a-row-link">
-                            <UserAvatar
-                              src={recentAvatars[index] ?? null}
-                              name={u.displayName || uname}
-                              size={28}
-                              tone={roleTone(u.role)}
-                            />
-                            <span className="a-row-link-title a-mono">@{uname}</span>
-                          </Link>
-                        </td>
-                        <td>
-                          <Tag tone={roleTone(u.role)}>{roleLabel(u.role)}</Tag>
-                        </td>
-                        <td className="num">
-                          <span style={{ color: "var(--a-muted)" }}>Niv. </span>
-                          <b className="a-mono" style={{ color: "var(--a-fg)" }}>
-                            {String(u.level)}
-                          </b>
-                        </td>
-                        <td className="num" style={{ color: "var(--a-muted)" }}>
-                          {consoleDateFormat({
-                            day: "2-digit",
-                            month: "short",
-                          }).format(u.createdAt)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+          <Card title={DASHBOARD_CARDS.newUsers} action={<CardLink href="/users">Tous</CardLink>}>
+            {recentUsers.length === 0 ? (
+              <p
+                style={{
+                  margin: 0,
+                  padding: "32px 18px",
+                  textAlign: "center",
+                  fontSize: 13,
+                  color: "var(--a-muted)",
+                }}
+              >
+                Aucun nouveau compte récent.
+              </p>
+            ) : (
+              <div
+                className="a-table-wrap"
+                role="region"
+                aria-label="Derniers comptes inscrits"
+                tabIndex={0}
+              >
+                <table className="a-table">
+                  <thead>
+                    <tr>
+                      {RECENT_USER_COLUMNS.map((column) => (
+                        <th
+                          key={column.label}
+                          scope="col"
+                          style={column.align === "right" ? { textAlign: "right" } : undefined}
+                        >
+                          {column.label}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentUsers.map((u, index) => {
+                      const uname = u.username ?? u.email.split("@")[0] ?? "anon";
+                      return (
+                        <tr key={u.id}>
+                          <td>
+                            <Link href={`/users/${u.id}`} className="a-row-link">
+                              <UserAvatar
+                                src={recentAvatars[index] ?? null}
+                                name={u.displayName || uname}
+                                size={28}
+                                tone={roleTone(u.role)}
+                              />
+                              <span className="a-row-link-title a-mono">@{uname}</span>
+                            </Link>
+                          </td>
+                          <td>
+                            <Tag tone={roleTone(u.role)}>{roleLabel(u.role)}</Tag>
+                          </td>
+                          <td className="num">
+                            <span style={{ color: "var(--a-muted)" }}>Niv. </span>
+                            <b className="a-mono" style={{ color: "var(--a-fg)" }}>
+                              {String(u.level)}
+                            </b>
+                          </td>
+                          <td className="num" style={{ color: "var(--a-muted)" }}>
+                            {consoleDateFormat({
+                              day: "2-digit",
+                              month: "short",
+                            }).format(u.createdAt)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Card>
 
           <Card
             title={DASHBOARD_CARDS.content}
-            action={<CardLink href="/lessons">Gérer →</CardLink>}
+            action={<CardLink href="/lessons">Gérer</CardLink>}
             pad
           >
             <div style={{ display: "grid", gap: 16 }}>
@@ -425,7 +463,7 @@ export default async function DashboardPage(): Promise<React.ReactElement> {
                   <b style={{ color: "var(--a-fg-2)" }}>{pathCount}</b> parcours publiés
                 </span>
                 <Link href="/paths" style={{ color: "var(--a-accent)" }}>
-                  Voir →
+                  Voir les parcours
                 </Link>
               </div>
             </div>

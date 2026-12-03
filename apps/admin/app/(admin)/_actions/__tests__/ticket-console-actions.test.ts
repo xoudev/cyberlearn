@@ -17,13 +17,16 @@ const m = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth", () => ({ requireAdminAction: m.requireAdminAction }));
 vi.mock("@cyberlearn/db", () => ({
-  prisma: {
-    contactTicket: { findUnique: m.ticketFindUnique },
-  },
   auditLogRepository: { record: m.record },
   banRepository: { lift: m.lift },
   notificationRepository: { create: m.notify },
   ticketRepository: {
+    findReplyRecipient: m.ticketFindUnique,
+    findAppealTarget: m.ticketFindUnique,
+    findStatusById: async (id: string) => {
+      const row = (await m.ticketFindUnique(id)) as { status?: string } | null;
+      return row?.status ?? null;
+    },
     addMessage: m.addMessage,
     resolveIfOpen: m.resolveIfOpen,
     assign: m.assign,

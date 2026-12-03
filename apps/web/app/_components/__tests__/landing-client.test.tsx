@@ -51,7 +51,7 @@ describe("LandingClient", () => {
     expect(html).toContain("9 parcours");
     expect(html).toContain("4 parcours");
     expect(html).not.toContain("0 parcours");
-    expect(html).toContain('href="/catalogue#reseaux-fondamentaux"');
+    expect(html).toContain('href="/catalogue/reseaux-fondamentaux"');
     expect(html).toContain("12 leçons");
     expect(html).toContain("Certifiant");
   });

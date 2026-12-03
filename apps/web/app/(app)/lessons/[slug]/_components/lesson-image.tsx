@@ -1,5 +1,6 @@
 import NextImage from "next/image";
 import { z } from "zod";
+import { logger } from "@cyberlearn/lib/logger";
 
 const lessonImagePropsSchema = z.object({
   src: z.string().min(1),
@@ -17,7 +18,7 @@ export function LessonImage(rawProps: LessonImageProps): React.JSX.Element {
   const result = lessonImagePropsSchema.safeParse(rawProps);
   if (!result.success) {
     if (process.env.NODE_ENV !== "production") {
-      console.warn("[LessonImage] invalid props:", z.flattenError(result.error));
+      logger.warn({ details: z.flattenError(result.error) }, "[LessonImage] invalid props");
     }
     return (
       <div

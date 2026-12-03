@@ -41,11 +41,11 @@ export function AdminAuthShell({
       </header>
       <aside className="a-auth-brand">
         <div>
-          <h2 className="a-auth-tagline">
+          <p className="a-auth-tagline">
             Piloter
             <br />
             <em>cyberlearn.fr</em>
-          </h2>
+          </p>
         </div>
 
         <ul className="a-auth-points">
@@ -64,14 +64,14 @@ export function AdminAuthShell({
         </ul>
       </aside>
 
-      <section className="a-auth-panel">
+      <main className="a-auth-panel">
         <div className="a-auth-card">
           <div className="a-eyebrow">{eyebrow}</div>
           <h1 className="a-h1 a-auth-title">{title}</h1>
           <p className="a-sub">{description}</p>
           {children}
         </div>
-      </section>
+      </main>
     </div>
   );
 }

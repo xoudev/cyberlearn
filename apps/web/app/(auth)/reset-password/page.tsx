@@ -15,7 +15,7 @@ export default async function ResetPasswordPage(): Promise<React.JSX.Element> {
 
   // Without the grant the form would ask for the current password, which it
   // has no field for: the link has lapsed, or this is a page from the history.
-  if (!hasRecoveryGrant(await cookies())) {
+  if (!hasRecoveryGrant(await cookies(), user.id)) {
     return (
       <AuthShell
         eyebrow="Nouvel accès"

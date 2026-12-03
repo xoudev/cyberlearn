@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { MOBILE_BREAKPOINT } from "@/hooks/use-mobile";
-import { cssBlock, cssValue, mediaRule } from "@/test/css";
+import { cssBlock, cssValue, mediaRule, readGlobalsCss } from "@/test/css";
 
 /**
  * While the sidebar streams in, a placeholder stands in its place. It was a
@@ -22,7 +22,7 @@ import { cssBlock, cssValue, mediaRule } from "@/test/css";
  */
 
 const SHELL = readFileSync(path.resolve(__dirname, "../app-shell.tsx"), "utf8");
-const SHEET = readFileSync(path.resolve(__dirname, "../../app/globals.css"), "utf8");
+const SHEET = readGlobalsCss();
 
 describe("the sidebar's placeholder in the app shell", () => {
   it("is drawn from a class, not from an inline width", () => {

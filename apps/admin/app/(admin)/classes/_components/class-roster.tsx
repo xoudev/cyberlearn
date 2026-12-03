@@ -10,9 +10,11 @@ import {
   type AddMembersState,
 } from "../_actions/class-actions";
 import { Card, EmptyState, UserAvatar } from "../../_components/admin-ui";
+import { useAdminConfirmation } from "../../_components/admin-confirmation";
 import { MemberPicker, type PickableUser } from "./member-picker";
 import { Select } from "@cyberlearn/ui";
 import { keepFormInput, useSuccessKey } from "@/lib/form-input";
+import { notifyResult } from "@/lib/notify";
 
 // Who teaches the class and who is in it, with every way to change both.
 //
@@ -89,14 +91,24 @@ function Teachers({
   const [state, formAction, pending] = useActionState(assignTeacherAction, {});
   const formKey = useSuccessKey(state, (s) => s.ok === true);
   const [removing, startRemove] = useTransition();
+  const confirm = useAdminConfirmation();
 
   return (
     <Card title={`Professeurs · ${String(teachers.length)}`} pad>
       {teachers.length === 0 ? (
         <EmptyState title="Aucun professeur" text="Assigne un compte ayant le rôle Professeur." />
       ) : (
-        <div className="a-table-wrap">
+        <div className="a-table-wrap" role="region" aria-label="Professeurs assignés" tabIndex={0}>
           <table className="a-table">
+            <thead>
+              <tr>
+                <th scope="col">Professeur</th>
+                <th scope="col">Matière</th>
+                <th scope="col" style={{ textAlign: "right" }}>
+                  Action
+                </th>
+              </tr>
+            </thead>
             <tbody>
               {teachers.map((t) => (
                 <tr key={t.id}>
@@ -112,9 +124,16 @@ function Teachers({
                       type="button"
                       disabled={removing}
                       onClick={() => {
-                        startRemove(async () => {
-                          await unassignTeacherAction(classId, t.id);
-                        });
+                        void (async () => {
+                          if (!(await confirm(`Retirer ${t.name} de cette classe ?`))) return;
+                          startRemove(async () => {
+                            const res = await unassignTeacherAction(classId, t.id);
+                            notifyResult(res, {
+                              success: "Professeur retiré de la classe.",
+                              error: "Impossible de retirer ce professeur.",
+                            });
+                          });
+                        })();
                       }}
                       className="a-btn a-btn--danger a-btn--sm"
                     >
@@ -200,6 +219,7 @@ function Members({
       (s.invalid ?? []).length === 0,
   );
   const [removing, startRemove] = useTransition();
+  const confirm = useAdminConfirmation();
 
   return (
     <Card title={`Élèves · ${String(members.length)}`} pad>
@@ -209,8 +229,22 @@ function Members({
           text="Choisis des comptes existants, ou colle des adresses et des @pseudos."
         />
       ) : (
-        <div className="a-table-wrap" style={{ maxHeight: 340, overflowY: "auto" }}>
+        <div
+          className="a-table-wrap"
+          role="region"
+          aria-label="Élèves inscrits"
+          tabIndex={0}
+          style={{ maxHeight: 340, overflowY: "auto" }}
+        >
           <table className="a-table">
+            <thead>
+              <tr>
+                <th scope="col">Élève</th>
+                <th scope="col" style={{ textAlign: "right" }}>
+                  Action
+                </th>
+              </tr>
+            </thead>
             <tbody>
               {members.map((m) => (
                 <tr key={m.id}>
@@ -228,9 +262,17 @@ function Members({
                       type="button"
                       disabled={removing}
                       onClick={() => {
-                        startRemove(async () => {
-                          await removeMemberAction(classId, m.id);
-                        });
+                        void (async () => {
+                          if (!(await confirm(`Retirer ${m.name} (${m.email}) de cette classe ?`)))
+                            return;
+                          startRemove(async () => {
+                            const res = await removeMemberAction(classId, m.id);
+                            notifyResult(res, {
+                              success: "Élève retiré de la classe.",
+                              error: "Impossible de retirer cet élève.",
+                            });
+                          });
+                        })();
                       }}
                       className="a-btn a-btn--danger a-btn--sm"
                     >
@@ -332,6 +374,7 @@ function Invitations({
   invitations: PendingInvitation[];
 }): React.ReactElement | null {
   const [revoking, startRevoke] = useTransition();
+  const confirm = useAdminConfirmation();
 
   // Nothing pending is not an empty state worth a box: the way to create one is
   // in the card above, and an empty card here would only ask to be filled.
@@ -339,8 +382,16 @@ function Invitations({
 
   return (
     <Card title={`Invitations en attente · ${String(invitations.length)}`} pad>
-      <div className="a-table-wrap">
+      <div className="a-table-wrap" role="region" aria-label="Invitations en attente" tabIndex={0}>
         <table className="a-table">
+          <thead>
+            <tr>
+              <th scope="col">Adresse invitée</th>
+              <th scope="col" style={{ textAlign: "right" }}>
+                Action
+              </th>
+            </tr>
+          </thead>
           <tbody>
             {invitations.map((i) => (
               <tr key={i.id}>
@@ -360,9 +411,17 @@ function Invitations({
                     type="button"
                     disabled={revoking}
                     onClick={() => {
-                      startRevoke(async () => {
-                        await revokeInvitationAction(classId, i.id);
-                      });
+                      void (async () => {
+                        if (!(await confirm(`Révoquer l'invitation envoyée à ${i.email} ?`)))
+                          return;
+                        startRevoke(async () => {
+                          const res = await revokeInvitationAction(classId, i.id);
+                          notifyResult(res, {
+                            success: "Invitation révoquée.",
+                            error: "Impossible de révoquer cette invitation.",
+                          });
+                        });
+                      })();
                     }}
                     className="a-btn a-btn--danger a-btn--sm"
                   >

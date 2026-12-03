@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { requireRequestUser } from "@/lib/auth";
 import { setOnboardingComplete } from "@/lib/onboarding/finalize";
 
 // setOnboardingComplete used to be exported from here. Every export of a
@@ -12,12 +12,7 @@ import { setOnboardingComplete } from "@/lib/onboarding/finalize";
 // the session.
 
 export async function skipOnboarding(): Promise<never> {
-  const supabase = await getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/login");
+  const user = await requireRequestUser();
 
   await setOnboardingComplete(user.id);
   redirect("/dashboard");

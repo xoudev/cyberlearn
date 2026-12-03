@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { requireRequestUser } from "@/lib/auth";
 import { setOnboardingComplete } from "@/lib/onboarding/finalize";
 import { parseLearningAnswers, saveLearningAnswers } from "@/lib/paths/suggestions";
 
@@ -27,11 +27,7 @@ const destinationSchema = z.discriminatedUnion("to", [
  * always has.
  */
 export async function finishGoals(formData: FormData): Promise<never> {
-  const supabase = await getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const user = await requireRequestUser();
 
   const destination = destinationSchema.safeParse({
     to: formData.get("to"),

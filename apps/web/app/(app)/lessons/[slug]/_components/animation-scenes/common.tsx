@@ -15,7 +15,7 @@ export const INK = {
   accent: "var(--color-brand-turquoise)",
   amber: "var(--color-warning)",
   purple: "#7B61FF",
-  red: "var(--color-category-cybersec)",
+  red: "var(--color-state-danger)",
 } as const;
 
 export const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";

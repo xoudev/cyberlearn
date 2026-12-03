@@ -186,8 +186,8 @@ const nextConfig: NextConfig = {
     const workerCsp = [
       // 'unsafe-eval' required by JSCPP (uses eval() for C parsing/interpretation)
       // 'wasm-unsafe-eval' required by Pyodide (WebAssembly.instantiateStreaming)
-      // Cohérent avec la CSP du main thread qui contient déjà ces directives.
-      // Defense-in-depth maintenue par script-src 'self' (no external scripts)
+      // Matches the main-thread CSP which already carries these directives.
+      // Defense in depth is kept by script-src 'self' (no external scripts)
       // + connect-src 'self' (no external fetches) + object-src 'none' + base-uri 'none'.
       "script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'",
       "connect-src 'self'", // Pyodide fetches pyodide.asm.wasm from /runtimes/

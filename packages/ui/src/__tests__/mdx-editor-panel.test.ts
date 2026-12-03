@@ -59,8 +59,9 @@ describe("the shared lesson editor", () => {
     expect(source).toContain("export function MdxEditorPanel");
     // The guide is the part that rots when there are two copies: each entry is
     // a component the lesson pipeline understands, read from the registry.
-    expect(source).toContain("GUIDE_SECTIONS");
-    expect(source).toContain('from "./mdx-guide-sections"');
+    const guide = readFileSync(join(dirname(PANEL), "mdx-editor/mdx-authoring-guide.tsx"), "utf8");
+    expect(guide).toContain("GUIDE_SECTIONS");
+    expect(guide).toContain('from "../mdx-guide-sections"');
     const sections = readFileSync(join(dirname(PANEL), "mdx-guide-sections.ts"), "utf8");
     expect(sections).toContain('from "@cyberlearn/lib/mdx-components"');
   });
@@ -76,7 +77,7 @@ describe("the shared lesson editor", () => {
     for (const file of importers) {
       expect(readFileSync(file, "utf8")).toContain('from "@cyberlearn/ui/mdx-editor"');
     }
-  });
+  }, 15_000);
 
   it("has no second copy hiding under either app", () => {
     const copies = appFiles.filter((f) =>

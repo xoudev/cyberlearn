@@ -11,6 +11,7 @@ import { MdxEditorPanel, useLessonPreview } from "@cyberlearn/ui/mdx-editor";
 import { refreshLessonPreviewAction } from "../../_actions/preview-actions";
 import { CoverUploadField } from "../../_components/cover-upload-field";
 import { MultiSelect, Select } from "@cyberlearn/ui";
+import { useUnsavedChangesGuard } from "@cyberlearn/ui/lesson-studio";
 import { keepFormInput } from "@/lib/form-input";
 import { LESSON_LIMITS, LESSON_SLUG_HINT, LESSON_SLUG_PATTERN } from "@/lib/lesson-limits";
 
@@ -142,6 +143,14 @@ export function NewLessonForm({
   }, [firstPathId, refCodeTyped]);
 
   const firstPath = pathOptions.find((p) => p.id === firstPathId);
+  const [formDirty, setFormDirty] = useState(false);
+  useUnsavedChangesGuard(
+    (formDirty || mdx !== MDX_STARTER) && !isPending,
+    "Cette leçon n'est pas encore créée. Quitter cette page ?",
+  );
+  const markFormDirty = (): void => {
+    setFormDirty(true);
+  };
 
   return (
     <>
@@ -152,7 +161,12 @@ export function NewLessonForm({
         </div>
       )}
 
-      <form action={action} onReset={keepFormInput} className="a-lesson-form">
+      <form
+        action={action}
+        onReset={keepFormInput}
+        onChange={markFormDirty}
+        className="a-lesson-form"
+      >
         {/* Hidden MDX content */}
         <input type="hidden" name="contentMdx" value={mdx} />
 
@@ -286,7 +300,7 @@ export function NewLessonForm({
             </div>
             <Help>
               {lessonUrlPrefix.replace(/^https?:\/\//u, "")}
-              <b>votre-slug</b>
+              <b>ton-slug</b>
             </Help>
             <FieldErr msg={state.fieldErrors?.slug} />
           </div>
@@ -461,7 +475,6 @@ export function NewLessonForm({
           </Link>
           <button type="submit" disabled={isPending} className="a-btn a-btn--primary">
             {isPending ? "Création…" : "Créer la leçon"}
-            <span aria-hidden="true">→</span>
           </button>
         </div>
       </form>

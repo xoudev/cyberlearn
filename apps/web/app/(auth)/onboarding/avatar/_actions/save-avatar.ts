@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { requireRequestUser } from "@/lib/auth";
 import { DEFAULT_ONBOARDING_AVATAR } from "@cyberlearn/lib/onboarding/avatars";
 import { saveOnboardingAvatar } from "@/lib/onboarding/steps";
 
@@ -14,12 +14,7 @@ export async function saveAvatar(
   _prev: SaveAvatarState,
   formData: FormData,
 ): Promise<SaveAvatarState> {
-  const supabase = await getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/login");
+  const user = await requireRequestUser();
 
   const result = await saveOnboardingAvatar(
     user.id,

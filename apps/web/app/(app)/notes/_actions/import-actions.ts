@@ -12,7 +12,7 @@ import {
 } from "@cyberlearn/lib/notes/workspace";
 import { errorMessage, logger } from "@cyberlearn/lib/logger";
 import { requireRequestUser } from "@/lib/auth";
-import { checkNoteImport } from "@/lib/rate-limit";
+import { checkNoteImport, checkNoteImportBatch } from "@/lib/rate-limit";
 
 /**
  * The server side of an import. The browser unpacked the file
@@ -50,6 +50,12 @@ export async function importNotesAction(input: {
   const parsed = batchSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Fichier refusé : contenu invalide." };
 
+  // Enforce a per-batch budget unconditionally so sending `first: false` cannot
+  // bypass rate limiting, while keeping the stricter per-import budget on batch 1.
+  const batchLimit = await checkNoteImportBatch(user.id);
+  if (!batchLimit.success) {
+    return { ok: false, error: "Trop d'imports d'affilée. Réessaie dans quelques minutes." };
+  }
   if (parsed.data.first) {
     const limit = await checkNoteImport(user.id);
     if (!limit.success) {

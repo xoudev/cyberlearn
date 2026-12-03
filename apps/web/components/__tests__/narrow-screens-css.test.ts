@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readGlobalsCss } from "@/test/css";
 
 /**
  * The rules that keep the site usable at 375, 768 and 1440px, read from the
@@ -8,7 +9,7 @@ import { describe, expect, it } from "vitest";
  * itself. Each one answers something the four-width replay of the site found.
  */
 
-const GLOBALS = read("../../app/globals.css");
+const GLOBALS = readGlobalsCss();
 const DIALOGS = read("../../../../packages/ui/src/dialogs.css");
 const RAPPEL = read("../rappel/rappel.css");
 const TWO_MACHINES = read("../../app/(app)/lessons/[slug]/_components/two-machine-lab.css");

@@ -1,6 +1,7 @@
 import { createElement, type ComponentProps, type ComponentType, type ReactElement } from "react";
 import type { LessonComponentName } from "@cyberlearn/lib/mdx-check";
 import { type LessonComponentWidth, lessonComponentWidth } from "@cyberlearn/lib/mdx-components";
+import React from "react";
 import { CodeBlock } from "./code-block";
 import type { Quiz } from "./quiz";
 import { QuizBlock } from "./quiz-block";
@@ -92,8 +93,17 @@ function QuizInBlock(props: ComponentProps<typeof Quiz>): ReactElement {
  *
  * Each component comes in its block; `pre`, part of the prose, does not.
  */
+function ScrollableTable(props: React.ComponentPropsWithoutRef<"table">): React.JSX.Element {
+  return React.createElement(
+    "div",
+    { className: "lesson-table-scroll", tabIndex: 0, role: "region", "aria-label": "Tableau" },
+    React.createElement("table", props),
+  );
+}
+
 export const LESSON_MDX_COMPONENTS = {
   pre: CodeBlock,
+  table: ScrollableTable,
   Quiz: QuizInBlock,
   CodePlayground: inLessonBlock("CodePlayground", CodePlayground),
   SimulatedTerminal: inLessonBlock("SimulatedTerminal", SimulatedTerminal),

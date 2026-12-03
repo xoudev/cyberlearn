@@ -1,0 +1,965 @@
+/* ─── Class page ──────────────────────────────────────────────────────────
+   Two readers, one shell. A student opens this to see their class and where
+   they stand in it; a teacher opens it to see how far a class has got. The
+   card is the same object either way - what changes is what is measured on it
+   and whose name is in the list. */
+
+.cls-stack {
+  display: grid;
+  gap: 22px;
+}
+
+.cls-card {
+  padding: 22px 24px;
+  border: 1px solid var(--color-border-default);
+  border-left: 3px solid var(--color-brand-turquoise);
+  background: var(--color-bg-sunken);
+}
+/* A teacher's classes are filed under a school and an intake; a student has
+   one class and no filing to do. The rule tells them apart without a heading. */
+.cls-card--taught {
+  border-left-color: var(--color-rarity-rare);
+}
+
+.cls-card__eyebrow {
+  margin-bottom: 6px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text-muted);
+}
+.cls-card__title {
+  margin: 0 0 4px;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
+}
+
+/* A strip of figures about the class, or about your own standing in it.
+   Wraps rather than scrolls: four numbers on a phone are two rows, not a
+   horizontal gesture nobody discovers. */
+.cls-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.cls-stat {
+  flex: 1 1 116px;
+  padding: 10px 12px;
+  border: 1px solid #303137;
+  background: #121418;
+}
+.cls-stat__value {
+  font-family: var(--font-mono);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--color-text-primary);
+}
+.cls-stat__value[data-tone="accent"] {
+  color: var(--color-brand-turquoise);
+}
+.cls-stat__value[data-tone="warning"] {
+  color: var(--color-warning);
+}
+.cls-stat__of {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.cls-stat__label {
+  margin-top: 4px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text-muted);
+}
+
+/* A section label. It carries its own top margin only when something precedes
+   it: right under the class title it is part of the heading, further down it
+   opens a new section and needs the air. */
+.cls-subhead {
+  margin: 18px 0 10px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text-muted);
+}
+
+.cls-card__title + .cls-subhead {
+  margin-top: 12px;
+}
+
+.cls-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+
+/* Name, measure, figure - in that order and on one line.
+   The bar ran the full width under the name at first, which put a bright
+   gradient rule directly beneath the text: it read as an underline rather than
+   a quantity, and on a wide screen it left the name and its numbers a thousand
+   pixels apart with nothing between them. Giving the bar the middle column
+   fixes both - it is the thing that ties the two ends of the row together, and
+   two bars in consecutive rows now start and end at the same x, which is what
+   makes them comparable at a glance. */
+.cls-person {
+  display: grid;
+  /* The last track is a fixed length, not auto. Each row is its own grid - a
+     <li> cannot share tracks with its siblings - so an auto column is sized to
+     that row's own text, and a student whose line reads "· inactif" got a wider
+     one. Every bar then started and ended at a different x, which is the one
+     thing a row of bars must not do. */
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 260px) 200px;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+@media (max-width: 560px) {
+  /* Too narrow for three columns: the bar drops to its own line rather than
+     squeezing the name into an ellipsis. */
+  .cls-person {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cls-person__bar {
+    grid-column: 1 / -1;
+  }
+}
+.cls-person:last-child {
+  border-bottom: none;
+}
+/* The signed-in reader's own row, so a roster of thirty has somewhere for the
+   eye to land. */
+.cls-person[data-self="true"] .cls-person__name {
+  color: var(--color-brand-turquoise);
+}
+.cls-person__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--color-text-primary);
+}
+.cls-person__name a {
+  color: inherit;
+  text-decoration: none;
+}
+.cls-person__name a:hover {
+  color: var(--color-brand-turquoise);
+}
+/* The name and, beside it, "Ajouter" (components/add-friend-chip.tsx). The name
+   alone is clipped to one line with an ellipsis; the button is outside that
+   clip, which would otherwise cut the touch area it grows on a phone. */
+.cls-person__who {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.cls-person__who > .add-friend-sent,
+.cls-person__who > .add-friend-mark {
+  flex: none;
+}
+.cls-person__meta {
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  text-align: right;
+}
+
+.cls-empty {
+  margin: 0;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* A school, then its intakes: the filing a teacher already keeps. */
+.cls-group {
+  margin-bottom: 40px;
+}
+.cls-group__school {
+  margin: 0 0 2px;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--color-text-primary);
+}
+.cls-group__city {
+  margin-bottom: 18px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text-muted);
+}
+.cls-group__intake {
+  margin: 0 0 12px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text-faint);
+}
+
+/* ─── Class work (assignments) ────────────────────────────────────────────
+   The same list read from two sides: a student sees what is left to do, a
+   teacher sees how much of the class has done it. One set of rules, because
+   they are the same rows and should not drift into looking like two things. */
+
+.cls-card--work {
+  border-left-color: var(--color-warning);
+}
+
+.cls-work-block {
+  margin: 4px 0 20px;
+}
+
+.cls-work {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cls-work__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.cls-work__row:last-child {
+  border-bottom: none;
+}
+.cls-work__mark {
+  width: 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+.cls-work__row[data-state="done"] .cls-work__mark {
+  color: var(--color-brand-turquoise);
+}
+.cls-work__row[data-state="late"] .cls-work__mark {
+  color: var(--color-danger);
+}
+/* Struck through rather than hidden: a student should be able to see that the
+   thing they were asked for is the thing they did. */
+.cls-work__row[data-state="done"] .cls-work__title {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+.cls-work__body {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.cls-work__title {
+  font-size: 14px;
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+.cls-work__title:hover {
+  color: var(--color-brand-turquoise);
+}
+.cls-work__note {
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+.cls-work__due {
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.cls-work__row[data-state="late"] .cls-work__due {
+  color: var(--color-danger);
+}
+.cls-work__remove {
+  padding: 4px 9px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid var(--color-border-default);
+  cursor: pointer;
+  white-space: nowrap;
+}
+/* The row's own actions share one chrome; only the destructive one turns red,
+   so "Modifier" and "Supprimer" do not read as the same kind of button. */
+.cls-work__remove {
+  text-decoration: none;
+  display: inline-block;
+}
+.cls-work__remove:hover:not(:disabled) {
+  color: var(--cosmetic-accent);
+  border-color: color-mix(in srgb, var(--cosmetic-accent) 45%, transparent);
+}
+.cls-work__remove[data-tone="bad"]:hover:not(:disabled) {
+  color: var(--color-danger);
+  border-color: var(--color-state-danger);
+}
+.cls-work__remove:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.cls-work__tools {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Folded by default: setting work happens now and then, checking on it happens
+   every day, and the page belongs to the second. */
+.cls-assign {
+  margin-top: 14px;
+  border: 1px solid #303137;
+  background: #121418;
+}
+.cls-assign__head {
+  padding: 9px 12px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.cls-assign__head::-webkit-details-marker {
+  display: none;
+}
+.cls-assign__head::before {
+  content: "+ ";
+  color: var(--color-text-muted);
+}
+.cls-assign[open] > .cls-assign__head::before {
+  content: "− ";
+  color: var(--color-brand-turquoise);
+}
+.cls-assign__head:hover {
+  color: var(--color-text-primary);
+}
+.cls-assign__form {
+  display: grid;
+  gap: 12px;
+  padding: 4px 12px 14px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.cls-field {
+  display: grid;
+  gap: 5px;
+}
+.cls-field__label {
+  font-family: var(--font-interface), sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #c2bfb8;
+}
+.cls-field__hint {
+  font-family: var(--font-interface), sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #aaa79f;
+}
+.cls-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: #0b0c0e;
+  border: 1px solid #74767d;
+  color: #f4f2ed;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 14px;
+  outline: none;
+}
+.cls-input:focus {
+  border-color: var(--cosmetic-accent);
+}
+.cls-input option {
+  background: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  padding: 3px 0;
+}
+
+.cls-alert {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 2px solid var(--cosmetic-accent);
+  background: #121418;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #c2bfb8;
+}
+.cls-alert[data-tone="bad"] {
+  border-left-color: var(--color-state-danger);
+  background: #121418;
+  color: var(--color-state-danger);
+}
+
+/* Two fields abreast where they are short enough to share a line - a category
+   and a level next to each other read as one choice about the same lesson. */
+.cls-grid2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+@media (min-width: 560px) {
+  .cls-grid2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Monospace and roomy: this one holds markdown, where the indentation of a
+   list and the alignment of a code fence are part of what is being written. */
+.cls-input--code {
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  resize: vertical;
+  tab-size: 2;
+}
+
+/* ─── Teacher lesson editor (its own page) ────────────────────────────────── */
+/* The editor shares the fluid app frame; its form owns the two-column layout. */
+
+.tle-form {
+  display: grid;
+  gap: 22px;
+  margin-top: 28px;
+}
+
+.tle-meta {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid #303137;
+  background: #121418;
+}
+
+/* Four short fields on one line where there is room for them: they are four
+   parts of one answer about the same lesson, not four questions. */
+.tle-grid4,
+.tle-grid3 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  /* Without this the fields stretch to the tallest of them, and the one
+     carrying a hint pushes its own input off the line the others sit on. */
+  align-items: start;
+}
+@media (min-width: 620px) {
+  .tle-grid4,
+  .tle-grid3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1000px) {
+  .tle-grid4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* A path asks three questions where a lesson asks four; a fourth column here
+     would just be a hole at the end of the row. */
+  .tle-grid3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.tle-editor {
+  display: grid;
+  gap: 8px;
+}
+.tle-editor__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.tle-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.tle-back {
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+.tle-back:hover {
+  color: var(--cosmetic-accent);
+}
+
+/* The same button, as a link: it leaves for the editor rather than submitting,
+   and an anchor needs the line-height a button gets for free. */
+
+/* ─── Class card: header bar, chips, tabs ─────────────────────────────────── */
+
+.cls-card__bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+/* Figures as a row of chips rather than a block of tiles: on the teacher's
+   card they are context for the tabs under them, not the subject of the card. */
+.cls-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cls-chip {
+  padding: 3px 9px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border-default);
+  white-space: nowrap;
+}
+.cls-chip b {
+  color: var(--color-text-secondary);
+  font-weight: 700;
+}
+.cls-chip[data-tone="accent"] {
+  border-color: color-mix(in srgb, var(--cosmetic-accent) 35%, transparent);
+}
+.cls-chip[data-tone="accent"] b {
+  color: var(--cosmetic-accent);
+}
+.cls-chip[data-tone="warning"] {
+  border-color: var(--color-state-warning);
+}
+.cls-chip[data-tone="warning"] b {
+  color: var(--color-state-warning);
+}
+
+/* ─── Student class: teachers, ranked roster ──────────────────────────────── */
+
+.cls-teachers {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cls-teacher {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--color-border-default);
+  background: var(--color-bg-sunken);
+}
+.cls-teacher__mark {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--cosmetic-accent);
+  background: #191c22;
+  font: 700 13px var(--font-display);
+  color: #f4f2ed;
+}
+.cls-teacher__body {
+  display: grid;
+  line-height: 1.35;
+}
+.cls-teacher__body b {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--color-text-primary);
+}
+.cls-teacher__body span {
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* The roster becomes an ordered list on the student's side, so a place in it
+   is printed rather than counted down to. One track wider than the base row,
+   and the last two keep their fixed lengths for the reason spelled out there:
+   every bar has to start and end at the same x down the column. */
+.cls-people--ranked .cls-person {
+  grid-template-columns: 26px minmax(0, 1fr) minmax(90px, 260px) 200px;
+}
+.cls-person__rank {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-faint);
+}
+.cls-person[data-self="true"] .cls-person__rank {
+  color: var(--cosmetic-accent);
+}
+.cls-person__you {
+  margin-left: 8px;
+  padding: 1px 5px;
+  font:
+    700 12px var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--cosmetic-accent);
+  border: 1px solid color-mix(in srgb, var(--cosmetic-accent) 35%, transparent);
+}
+@media (max-width: 560px) {
+  .cls-people--ranked .cls-person {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+  .cls-people--ranked .cls-person .cls-person__bar,
+  .cls-people--ranked .cls-person .cls-person__meta {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ─── Path builder ────────────────────────────────────────────────────────── */
+/* Two panels side by side: what the path is, and everything that could go in
+   it. Stacked on a narrow screen, with the path first - it is the thing being
+   built, the catalogue is only the supply. */
+
+.pb-cols {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+@media (min-width: 900px) {
+  .pb-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.pb-panel {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 16px;
+  border: 1px solid #303137;
+  background: #121418;
+}
+.pb-panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pb-chosen {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  counter-reset: none;
+}
+.pb-chosen__row {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-sunken);
+}
+.pb-chosen__rank {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cosmetic-accent);
+}
+.pb-chosen__title,
+.pb-pool__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pb-chosen__tools {
+  display: flex;
+  gap: 4px;
+}
+
+/* A lesson written for one of the teacher's own classes, so a path made of
+   mixed material says which parts of it are theirs. */
+.pb-tag {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  font:
+    700 12px var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--cosmetic-accent);
+  border: 1px solid color-mix(in srgb, var(--cosmetic-accent) 35%, transparent);
+}
+
+.pb-icon {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid var(--color-border-default);
+  cursor: pointer;
+}
+.pb-icon:hover:not(:disabled) {
+  color: var(--cosmetic-accent);
+  border-color: color-mix(in srgb, var(--cosmetic-accent) 45%, transparent);
+}
+.pb-icon[data-tone="bad"]:hover:not(:disabled) {
+  color: var(--color-danger);
+  border-color: var(--color-state-danger);
+}
+.pb-icon:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* Capped and scrolling: a full catalogue is hundreds of rows, and a panel that
+   grows with it pushes the path being built off the screen. */
+.pb-pool {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+.pb-pool__row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.pb-pool__row:hover {
+  border-color: color-mix(in srgb, var(--cosmetic-accent) 35%, transparent);
+  background: color-mix(in srgb, var(--cosmetic-accent) 4%, transparent);
+}
+.pb-pool__plus {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--cosmetic-accent);
+}
+.pb-pool__cat {
+  flex-shrink: 0;
+  font:
+    12px var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  color: var(--color-text-muted);
+}
+
+/* ─── Class resources (corrigés) ──────────────────────────────────────────── */
+
+.cls-card--resource {
+  border-left-color: #74767d;
+}
+
+.cls-res {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.cls-res__item {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.cls-res__item:last-child {
+  border-bottom: none;
+}
+.cls-res__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.cls-res__title {
+  font-size: 14px;
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+a.cls-res__title:hover {
+  color: var(--cosmetic-accent-hover);
+}
+.cls-res__meta {
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+/* Rendered as written, not as markup: a corrigé is typed into a textarea by a
+   teacher, and interpreting it would mean interpreting whatever else lands
+   there. Wrapped so a long line is read rather than scrolled. */
+.cls-res__body {
+  margin: 10px 0 0;
+  padding: 11px 13px;
+  background: var(--color-bg-elevated);
+  border-left: 2px solid #74767d;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A checkbox that reads as a sentence rather than as a field. */
+.cls-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.cls-check input {
+  accent-color: var(--color-brand-turquoise);
+  flex-shrink: 0;
+}
+
+/* ─── Assign form: browsing the whole catalogue ───────────────────────────── */
+/* This was a six-row <select> over a list silently cut to thirty entries, which
+   is how a teacher came to believe the rest of the catalogue did not exist. */
+
+.cw-count {
+  color: var(--cosmetic-accent);
+  font-weight: 700;
+}
+
+.cw-filters {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.cw-cats {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.cw-cat {
+  padding: 4px 10px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid var(--color-border-default);
+  cursor: pointer;
+}
+.cw-cat:hover {
+  color: var(--color-text-secondary);
+}
+.cw-cat[data-active="true"] {
+  color: var(--cosmetic-accent);
+  border-color: color-mix(in srgb, var(--cosmetic-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--cosmetic-accent) 6%, transparent);
+}
+
+.cw-pool {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border-default);
+  background: #0009;
+}
+.cw-pool__row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.cw-pool__row:hover {
+  background: color-mix(in srgb, var(--cosmetic-accent) 5%, transparent);
+}
+.cw-pool__row[data-chosen="true"] {
+  background: color-mix(in srgb, var(--cosmetic-accent) 10%, transparent);
+}
+.cw-pool__mark {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-text-faint);
+}
+.cw-pool__row[data-chosen="true"] .cw-pool__mark {
+  color: var(--cosmetic-accent);
+}
+.cw-pool__title {
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cw-pool__cat {
+  flex-shrink: 0;
+  font:
+    12px var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  color: var(--color-text-muted);
+}

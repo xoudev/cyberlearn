@@ -1,8 +1,8 @@
 "use server";
 
 import crypto from "node:crypto";
-import matter from "gray-matter";
 import { z } from "zod";
+import { parseSafeMatter } from "@/lib/services/safe-matter";
 import { requireAdminAction } from "@/lib/auth";
 import { auditLogRepository, lessonFileRepository, type Prisma } from "@cyberlearn/db";
 import { AUDIT_ACTION } from "@cyberlearn/db/audit-actions";
@@ -95,7 +95,7 @@ function peekBatchMeta(files: { name: string; content: string }[]): {
 }[] {
   return files.map((f) => {
     try {
-      const data: unknown = matter(f.content).data;
+      const data: unknown = parseSafeMatter(f.content).data;
       const obj = (data ?? {}) as Record<string, unknown>;
       const prereqRaw = obj.prerequisites;
       return {

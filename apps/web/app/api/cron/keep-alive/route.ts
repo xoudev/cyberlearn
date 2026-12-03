@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { prisma } from "@cyberlearn/db";
+import { statsRepository } from "@cyberlearn/db";
 import { Redis } from "@upstash/redis";
 
 import { errorMessage } from "@cyberlearn/lib/logger";
@@ -36,9 +36,8 @@ async function ping(): Promise<PingResults & { timestamp: string }> {
     redis: "unknown",
   };
 
-  // Ping Postgres (Supabase) - minimal query to keep the DB warm
   try {
-    await prisma.$queryRaw`SELECT 1`;
+    await statsRepository.pingDatabase();
     results.postgres = "ok";
   } catch (err) {
     results.postgres = "error";
@@ -46,7 +45,6 @@ async function ping(): Promise<PingResults & { timestamp: string }> {
     log.error({ scope: "keep-alive", err: errorMessage(err) }, "postgres ping failed");
   }
 
-  // Ping Redis (Upstash) - minimal GET to keep the instance warm
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (url && token) {

@@ -377,4 +377,9 @@ export const statsRepository = {
       select: { slug: true, updatedAt: true },
     });
   },
+
+  /** Minimal query to keep Postgres warm (keep-alive cron). */
+  async pingDatabase(): Promise<void> {
+    await prisma.$queryRaw`SELECT 1`;
+  },
 };

@@ -1,4 +1,4 @@
-import { classRepository, lessonsVisibleTo, prisma } from "@cyberlearn/db";
+import { classRepository, lessonRepository } from "@cyberlearn/db";
 import type { PickableLesson } from "../_components/path-builder";
 
 /**
@@ -19,17 +19,7 @@ export async function pickableLessonsFor(userId: string): Promise<PickableLesson
     e.promotions.flatMap((p) => p.classes.map((c) => c.id)),
   );
 
-  const rows = await prisma.lesson.findMany({
-    where: lessonsVisibleTo(userId),
-    orderBy: { title: "asc" },
-    select: {
-      id: true,
-      title: true,
-      category: true,
-      audience: true,
-      classLinks: { select: { classId: true } },
-    },
-  });
+  const rows = await lessonRepository.findPickableForTeacher(userId);
 
   const mine = new Set(taughtClassIds);
   return rows.map((l) => ({

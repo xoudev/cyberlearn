@@ -100,9 +100,10 @@ export async function inboxFor(
   return { conversations, unread: conversations.filter((c) => c.unread).length };
 }
 
-/** How many conversations have something unread: the figure on the button. */
+/** How many conversations have something unread: the figure on the button (no avatar signing). */
 export async function unreadCountFor(userId: string): Promise<number> {
-  return (await inboxFor(userId)).unread;
+  const list = await messageRepository.inbox(userId);
+  return list.filter((c) => c.unread).length;
 }
 
 /**
@@ -403,8 +404,12 @@ export async function recipientsFor(
   if (q.length >= 2 && !friends.some((p) => p.username?.toLowerCase() === q)) {
     const id = await userRepository.findIdByUsername(q);
     if (id !== null && id !== userId) {
-      const handle = await userRepository.findHandle(id);
-      if (handle !== null) {
+      const [blocked, privacy, handle] = await Promise.all([
+        messageRepository.blockedEither(userId, id),
+        messageRepository.privacyOf(id),
+        userRepository.findHandle(id),
+      ]);
+      if (!blocked && privacy === "EVERYONE" && handle !== null) {
         matching.unshift({
           id,
           username: handle.username,

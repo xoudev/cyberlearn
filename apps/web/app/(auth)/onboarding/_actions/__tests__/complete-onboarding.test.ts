@@ -7,12 +7,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const m = vi.hoisted(() => ({
-  getUser: vi.fn(),
+  getUser: vi.fn<() => Promise<{ data: { user: { id: string } | null } }>>(),
   saveOnboardingProfile: vi.fn(),
 }));
 
-vi.mock("@/lib/supabase/server", () => ({
-  getSupabaseServerClient: () => Promise.resolve({ auth: { getUser: m.getUser } }),
+vi.mock("@/lib/auth", () => ({
+  requireRequestUser: async () => {
+    const res = await m.getUser();
+    if (!res.data.user) throw new Error("REDIRECT /login");
+    return res.data.user;
+  },
 }));
 vi.mock("@/lib/onboarding/steps", () => ({ saveOnboardingProfile: m.saveOnboardingProfile }));
 vi.mock("next/navigation", () => ({

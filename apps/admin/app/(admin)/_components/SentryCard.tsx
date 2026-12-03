@@ -1,5 +1,6 @@
 import React from "react";
 import type { SentryIssuesResult } from "@/lib/sentry-issues";
+import { Tag } from "./admin-ui";
 
 /**
  * Unresolved Sentry issues, on the console's dashboard.
@@ -16,6 +17,17 @@ const LEVEL_COLOR: Record<string, string> = {
   warning: "var(--a-warning)",
   info: "var(--a-info)",
   debug: "var(--a-muted)",
+};
+
+const LEVEL_META: Record<
+  string,
+  { label: string; tone: "danger" | "warning" | "info" | "neutral" }
+> = {
+  fatal: { label: "Critique", tone: "danger" },
+  error: { label: "Erreur", tone: "danger" },
+  warning: { label: "Avertissement", tone: "warning" },
+  info: { label: "Info", tone: "info" },
+  debug: { label: "Debug", tone: "neutral" },
 };
 
 function relative(iso: string): string {
@@ -81,38 +93,44 @@ export function SentryCard({ result }: { result: SentryIssuesResult }): React.JS
 
   return (
     <div className="a-feed">
-      {result.issues.map((issue) => (
-        <a
-          key={issue.id}
-          href={issue.permalink}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="a-feed-item"
-          style={{
-            textDecoration: "none",
-            borderLeft: `2px solid ${LEVEL_COLOR[issue.level] ?? "var(--a-muted)"}`,
-            paddingLeft: 12,
-          }}
-        >
-          <div className="a-feed-body">
-            <b style={{ color: "var(--a-fg)" }}>{issue.title}</b>
-            <div className="a-feed-meta">
-              {issue.culprit !== "" ? (
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: 11 }}>
-                  {issue.culprit}
+      {result.issues.map((issue) => {
+        const meta = LEVEL_META[issue.level] ?? { label: issue.level, tone: "neutral" as const };
+        return (
+          <a
+            key={issue.id}
+            href={issue.permalink}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="a-feed-item a-feed-item--sentry"
+            style={{
+              textDecoration: "none",
+              borderLeft: `2px solid ${LEVEL_COLOR[issue.level] ?? "var(--a-muted)"}`,
+              paddingLeft: 12,
+            }}
+          >
+            <div className="a-feed-body">
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <Tag tone={meta.tone}>{meta.label}</Tag>
+                <b style={{ color: "var(--a-fg)" }}>{issue.title}</b>
+              </div>
+              <div className="a-feed-meta">
+                {issue.culprit !== "" ? (
+                  <span style={{ fontFamily: "var(--font-mono)", fontSize: 11 }}>
+                    {issue.culprit}
+                  </span>
+                ) : null}
+                {/* Events and people affected, in that order: a thousand events
+                    from one person is a loop, a hundred from a hundred people is
+                    an outage, and the pair is what tells them apart. */}
+                <span style={{ marginLeft: issue.culprit !== "" ? 8 : 0, color: "var(--a-muted)" }}>
+                  {issue.count} évén. · {issue.userCount} pers.
                 </span>
-              ) : null}
-              {/* Events and people affected, in that order: a thousand events
-                  from one person is a loop, a hundred from a hundred people is
-                  an outage, and the pair is what tells them apart. */}
-              <span style={{ marginLeft: issue.culprit !== "" ? 8 : 0, color: "var(--a-muted)" }}>
-                {issue.count} évén. · {issue.userCount} pers.
-              </span>
+              </div>
             </div>
-          </div>
-          <span className="a-feed-time">{relative(issue.lastSeen)}</span>
-        </a>
-      ))}
+            <span className="a-feed-time">{relative(issue.lastSeen)}</span>
+          </a>
+        );
+      })}
     </div>
   );
 }

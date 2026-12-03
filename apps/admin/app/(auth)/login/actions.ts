@@ -37,11 +37,6 @@ export async function signInAdminWithPassword(
       };
     }
 
-    const expectedRole = await userRepository.findRoleByEmail(parsed.data.email);
-    if (expectedRole?.role !== "ADMIN") {
-      return { status: "error", message: "Identifiants invalides.", redirectTo: null };
-    }
-
     const supabase = await getSupabaseServerClient();
     const { data, error } = await supabase.auth.signInWithPassword({
       email: parsed.data.email,

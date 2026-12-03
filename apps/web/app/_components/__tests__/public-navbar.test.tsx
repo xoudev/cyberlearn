@@ -49,8 +49,8 @@ describe("PublicNavbar", () => {
     for (const declarations of rules) expect(declarations).not.toMatch(/display:\s*none/u);
   });
 
-  it("lets secondary links give way while keeping the Bastion wordmark", () => {
-    expect(declarationsOf(".home-nav-links").join(" ")).toMatch(/display:\s*none/u);
+  it("keeps the catalogue link and Bastion wordmark visible on mobile", () => {
+    expect(declarationsOf(".home-nav-links").join(" ")).not.toMatch(/display:\s*none/u);
     expect(declarationsOf(".home-wordmark").join(" ")).not.toMatch(/display:\s*none/u);
     expect(renderToStaticMarkup(<PublicNavbar />)).toContain("home-wordmark");
   });

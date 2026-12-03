@@ -107,8 +107,17 @@ async function allowedBy(limiter: Ratelimit, key: string, name: string): Promise
 export async function checkAuthRateLimit(request: { headers: Headers }): Promise<boolean> {
   if (!authRateLimit) return true;
 
-  const forwarded = request.headers.get("x-forwarded-for");
-  const rawIp = forwarded ? (forwarded.split(",")[0]?.trim() ?? "unknown") : "unknown";
+  const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  const forwardedIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const rawIp =
+    vercelIp && vercelIp.length > 0
+      ? vercelIp
+      : realIp && realIp.length > 0
+        ? realIp
+        : forwardedIp && forwardedIp.length > 0
+          ? forwardedIp
+          : "unknown";
   // RGPD pseudonymization: never store raw IPs. This used to be the same HMAC
   // written out here, under a salt read by a second getter - one primitive, two
   // implementations, and nothing to stop them drifting apart.

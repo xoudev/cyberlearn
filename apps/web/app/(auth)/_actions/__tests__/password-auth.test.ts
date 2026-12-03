@@ -5,6 +5,7 @@ import {
   EMAIL_NOT_CONFIRMED_MESSAGE,
 } from "@cyberlearn/lib/auth/email-confirmation";
 import { initialAuthActionState } from "../auth-action-state";
+import { issueRecoveryGrant } from "@/lib/auth/recovery-grant";
 
 /**
  * The auth actions: sign-in, sign-up, the confirmation resend and the reset
@@ -27,6 +28,7 @@ const m = vi.hoisted(() => ({
   allowAuthAttempt:
     vi.fn<(action: string, request: { headers: Headers }, email: string) => Promise<boolean>>(),
   recordSignInFailure: vi.fn<(request: { headers: Headers }, email: string) => Promise<void>>(),
+  checkPasswordChange: vi.fn<() => Promise<{ success: boolean }>>(),
   getSupabaseServerClient: vi.fn(),
   resend: vi.fn(),
   signInWithPassword: vi.fn(),
@@ -44,6 +46,7 @@ const m = vi.hoisted(() => ({
 vi.mock("@/lib/rate-limit", () => ({
   allowAuthAttempt: m.allowAuthAttempt,
   recordSignInFailure: m.recordSignInFailure,
+  checkPasswordChange: m.checkPasswordChange,
 }));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: m.getSupabaseServerClient }));
 vi.mock("next/headers", () => ({
@@ -102,6 +105,7 @@ beforeEach(() => {
   m.cookieValue = undefined;
   m.allowAuthAttempt.mockResolvedValue(true);
   m.recordSignInFailure.mockResolvedValue(undefined);
+  m.checkPasswordChange.mockResolvedValue({ success: true });
   m.resend.mockResolvedValue({ data: {}, error: null });
   m.signUp.mockResolvedValue({ data: {}, error: null });
   m.signOut.mockResolvedValue({ error: null });
@@ -342,10 +346,24 @@ describe("updatePassword, from the reset form", () => {
   }
 
   it("sets the new password while the recovery window is open", async () => {
-    m.cookieValue = "1";
+    m.cookieValue = issueRecoveryGrant("user-1");
     expect(await reset()).toMatchObject({ status: "success" });
     expect(m.updateUser).toHaveBeenCalledWith({ password: PASSWORD });
     expect(m.deleteCookie).toHaveBeenCalledWith("cl-pwd-recovery");
+  });
+
+  it("rejects an unsigned static recovery cookie forged as '1'", async () => {
+    m.cookieValue = "1";
+    const state = await reset();
+    expect(state.status).toBe("recovery_expired");
+    expect(m.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("rejects a signed recovery cookie issued for another user", async () => {
+    m.cookieValue = issueRecoveryGrant("user-2");
+    const state = await reset();
+    expect(state.status).toBe("recovery_expired");
+    expect(m.updateUser).not.toHaveBeenCalled();
   });
 
   it("says the window has closed rather than ask for a password it has no field for", async () => {

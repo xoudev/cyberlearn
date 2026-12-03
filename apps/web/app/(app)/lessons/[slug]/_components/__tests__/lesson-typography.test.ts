@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readGlobalsCss } from "@/test/css";
 
 /**
  * The lesson's typography (globals.css) is for the prose an author writes. MDX
@@ -12,7 +11,7 @@ import { describe, expect, it } from "vitest";
  * markers, the quiz question shrank, every <pre> got a second frame.
  */
 
-const sheet = readFileSync(path.resolve(__dirname, "../../../../../globals.css"), "utf8");
+const sheet = readGlobalsCss();
 
 /** A selector list split on its own commas, not those inside :is(...). */
 function selectorsOf(list: string): string[] {
@@ -50,13 +49,13 @@ describe("the lesson's typography", () => {
     expect(lessonRules.length).toBeGreaterThan(20);
   });
 
-  it("runs the prose to the lesson's measure, at a reading size", () => {
-    // The paragraphs were held to 720px, then 90 characters: half of the
-    // column of a 1920px screen. The measure is the page's (--lesson-measure).
+  it("runs the prose to a comfortable reading measure inside the lesson column", () => {
+    // Prose is capped at 72ch inside --lesson-measure so lines stay readable on
+    // wide monitors while interactive blocks can still span the full column.
     const measure = lessonRules.find((rule) =>
       rule.selectors.some((s) => s.startsWith("article.lesson-content > :is(p, ul, ol,")),
     );
-    expect(measure?.body).toMatch(/max-width: var\(--lesson-measure\);/u);
+    expect(measure?.body).toMatch(/max-width: min\(var\(--lesson-measure\), 72ch\);/u);
     const paragraph = lessonRules.find((rule) =>
       rule.selectors.includes("article.lesson-content > p"),
     );
