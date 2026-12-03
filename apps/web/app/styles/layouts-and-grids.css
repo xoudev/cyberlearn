@@ -499,3 +499,72 @@
     padding: 28px 32px;
   }
 }
+
+/* Skills mastery map (/profile and /u/[username]) */
+.skills-map {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+@media (min-width: 768px) {
+  .skills-map {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.skills-map__card {
+  padding: 18px 20px;
+  border-top: 2px solid var(--skill-tone, var(--cosmetic-accent));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.skills-map__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.skills-map__kicker {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--skill-tone, var(--cosmetic-accent));
+}
+.skills-map__tier {
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  padding: 2px 7px;
+  border: 1px solid var(--color-border-default);
+  color: var(--color-text-secondary);
+}
+.skills-map__pct {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.skills-map__pct strong {
+  font-family: var(--font-display), sans-serif;
+  font-size: 32px;
+  line-height: 1;
+  color: var(--color-text-primary);
+}
+.skills-map__pct span {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.skills-map__paths {
+  margin: 0;
+  padding: 10px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--color-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}

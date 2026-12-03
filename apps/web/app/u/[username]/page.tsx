@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import * as Sentry from "@sentry/nextjs";
-import { cosmeticRepository, friendshipRepository } from "@cyberlearn/db";
+import { cosmeticRepository, friendshipRepository, profileRepository } from "@cyberlearn/db";
 import { computeLevel, dayKey, friendshipView, type FriendshipView } from "@cyberlearn/lib";
 import { BADGE_RARITY_VAR, BadgeMedallion, toBadgeRarity } from "@cyberlearn/ui";
 import { categoryMeta, difficultyMeta } from "@cyberlearn/lib/content/vocabulary";
@@ -12,14 +12,13 @@ import {
   certificateVerifyUrl,
   contributionLines,
   holdersLabel,
-  lessonsFinishedLabel,
   linkedInCertificateUrl,
   listedBadges,
   missionsLabel,
   moreLabel,
   publicProfileUrl,
   sectionNumbers,
-  skillLines,
+  skillMasteryMap,
   TIMELINE_LABEL,
 } from "@cyberlearn/lib/social/portfolio";
 import { resolveAvatarSrc } from "@/lib/avatar/storage";
@@ -37,6 +36,7 @@ import { AvatarView } from "@/components/avatar-view";
 import { CopyButton } from "@/components/copy-button";
 import { Crumb } from "@/components/crumb";
 import { ProgressBar } from "@/components/progress-bar";
+import { SkillsMap } from "@/components/skills-map";
 import { StatTile } from "@/components/stat-tile";
 import { ProfileProgress } from "@/components/profile-progress";
 import { FriendshipActions } from "./_components/friendship-actions";
@@ -154,18 +154,22 @@ export default async function PublicProfilePage({ params }: Props): Promise<Reac
   // extras are the app's too (profileExtras): the year of activity, the duels,
   // the badges put forward, the paths, the contributions, and the
   // head-to-head, which only a friend gets.
-  const [avatarSrc, cosmetics, extras] = await Promise.all([
+  const [avatarSrc, cosmetics, extras, skillTotals] = await Promise.all([
     resolveAvatarSrc(user.avatarUrl),
     ownerCosmetics(user.id),
     profileExtras(user.id, viewerId, friendState === "friends"),
+    profileRepository.skillTotalsByCategory(user.id),
   ]);
 
   // The portfolio: skills read off what is finished, certificates with their
   // proof, and, on the holder's own page only, the link that adds one to a
   // LinkedIn profile.
-  const skills = skillLines(
-    user.lessonsByCategory,
-    user.pathProgress.map((pp) => ({ title: pp.path.title, category: pp.path.category })),
+  const skillMastery = skillMasteryMap(skillTotals);
+  const hasSkills = skillMastery.some(
+    (entry) =>
+      entry.completedLessons > 0 ||
+      entry.completedChallenges > 0 ||
+      entry.completedPaths.length > 0,
   );
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://cyberlearn.fr";
   const handle = user.username ?? username;
@@ -190,7 +194,7 @@ export default async function PublicProfilePage({ params }: Props): Promise<Reac
     extras.headToHead !== null && "faceToFace",
     badges.length > 0 && "badges",
     extras.paths.length > 0 && "paths",
-    skills.length > 0 && "skills",
+    hasSkills && "skills",
     user.certificates.length > 0 && "certificates",
     user.challengeProgress.length > 0 && "challenges",
     showCommunity && "community",
@@ -435,27 +439,11 @@ export default async function PublicProfilePage({ params }: Props): Promise<Reac
           </section>
         )}
 
-        {/* ── Skills: what is finished, by category ──────────────────── */}
-        {skills.length > 0 && (
+        {/* ── Skills: mastery map by domain ─────────────────────────── */}
+        {hasSkills && (
           <section className="pp-section">
             <SectionLabel eyebrow={`${no("skills")} · compétences`} title="Ce qui est acquis." />
-            <div className="pp-skills">
-              {skills.map((skill) => (
-                <div key={skill.category} className="card pp-skill">
-                  <div className="pp-kicker" style={tone(skill.color)}>
-                    {skill.label}
-                  </div>
-                  <p className="pp-row__title">{lessonsFinishedLabel(skill.lessons)}</p>
-                  {skill.paths.length > 0 && (
-                    <ul className="pp-skill__paths">
-                      {skill.paths.map((title) => (
-                        <li key={title}>Parcours terminé : {title}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ))}
-            </div>
+            <SkillsMap entries={skillMastery} />
           </section>
         )}
 

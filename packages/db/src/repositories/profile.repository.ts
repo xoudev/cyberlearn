@@ -182,4 +182,83 @@ export const profileRepository = {
     ]);
     return { posts, topics, answers, acceptedAnswers, writeups };
   },
+
+  /**
+   * Mastery totals per content category for a learner: completed vs total
+   * published catalogue lessons, solved vs active challenges, and finished
+   * catalogue paths.
+   */
+  async skillTotalsByCategory(userId: string) {
+    const [totalLessons, completedLessons, totalChallenges, completedChallenges, completedPaths] =
+      await Promise.all([
+        prisma.lesson.groupBy({
+          by: ["category"],
+          where: { status: "PUBLISHED", audience: "CATALOGUE" },
+          _count: { _all: true },
+        }),
+        prisma.userLessonProgress.findMany({
+          where: {
+            userId,
+            status: "COMPLETED",
+            lesson: { status: "PUBLISHED", audience: "CATALOGUE" },
+          },
+          select: { lesson: { select: { category: true } } },
+        }),
+        prisma.challenge.groupBy({
+          by: ["category"],
+          where: { isActive: true },
+          _count: { _all: true },
+        }),
+        prisma.userChallengeProgress.findMany({
+          where: { userId, status: "COMPLETED", challenge: { isActive: true } },
+          select: { challenge: { select: { category: true } } },
+        }),
+        prisma.userPathProgress.findMany({
+          where: {
+            userId,
+            status: "COMPLETED",
+            path: { status: "PUBLISHED", audience: "CATALOGUE" },
+          },
+          orderBy: { completedAt: "desc" },
+          select: { path: { select: { category: true, title: true } } },
+        }),
+      ]);
+
+    const categories = new Set<string>([
+      ...totalLessons.map((r) => r.category),
+      ...totalChallenges.map((r) => r.category),
+    ]);
+    const totalLessonMap = new Map<string, number>(
+      totalLessons.map((r) => [r.category, r._count._all]),
+    );
+    const doneLessonMap = new Map<string, number>();
+    for (const row of completedLessons) {
+      doneLessonMap.set(row.lesson.category, (doneLessonMap.get(row.lesson.category) ?? 0) + 1);
+    }
+    const totalChallengeMap = new Map<string, number>(
+      totalChallenges.map((r) => [r.category, r._count._all]),
+    );
+    const doneChallengeMap = new Map<string, number>();
+    for (const row of completedChallenges) {
+      doneChallengeMap.set(
+        row.challenge.category,
+        (doneChallengeMap.get(row.challenge.category) ?? 0) + 1,
+      );
+    }
+    const pathsMap = new Map<string, string[]>();
+    for (const row of completedPaths) {
+      const list = pathsMap.get(row.path.category) ?? [];
+      list.push(row.path.title);
+      pathsMap.set(row.path.category, list);
+    }
+
+    return [...categories].map((category) => ({
+      category,
+      completedLessons: doneLessonMap.get(category) ?? 0,
+      totalLessons: totalLessonMap.get(category) ?? 0,
+      completedChallenges: doneChallengeMap.get(category) ?? 0,
+      totalChallenges: totalChallengeMap.get(category) ?? 0,
+      completedPaths: pathsMap.get(category) ?? [],
+    }));
+  },
 };
