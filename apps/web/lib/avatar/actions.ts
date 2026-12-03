@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { banRepository } from "@cyberlearn/db";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { setAvatarPhotoFor } from "@/lib/avatar/upload";
 
@@ -26,6 +27,9 @@ export async function uploadAvatarAction(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Session expirée. Reconnecte-toi." };
+  if (await banRepository.findActive(user.id)) {
+    return { error: "Ce compte est suspendu." };
+  }
 
   const result = await setAvatarPhotoFor(user.id, formData.get("avatar"));
   if (!result.ok) return { error: result.error };

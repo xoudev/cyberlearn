@@ -424,7 +424,7 @@
   width: 3.2em;
   padding-right: 1em;
   text-align: right;
-  color: #4b4e55;
+  color: #8b8e96;
   user-select: none;
 }
 .rnote .tok-keyword {
@@ -434,7 +434,7 @@
   color: #8fd694;
 }
 .rnote .tok-comment {
-  color: #6f727a;
+  color: #9497a0;
   font-style: italic;
 }
 .rnote .tok-number {
@@ -688,11 +688,11 @@
   background: color-mix(in srgb, var(--cosmetic-accent) 14%, transparent);
 }
 .note-editor .cm-placeholder {
-  color: #5e6168;
+  color: #8e9199;
   font-style: italic;
 }
 .note-editor .cm-md-punct {
-  color: #5e6168;
+  color: #8e9199;
 }
 .note-editor .cm-md-h {
   font-family: var(--font-display), sans-serif;
@@ -754,14 +754,14 @@
   text-decoration: underline;
 }
 .note-editor .cm-md-url {
-  color: #6f727a;
+  color: #9497a0;
 }
 .note-editor .cm-md-wiki {
   color: var(--cosmetic-accent-hover);
   border-bottom: 1px dashed currentColor;
 }
 .note-editor .cm-md-hr {
-  color: #5e6168;
+  color: #8e9199;
 }
 .note-editor .cm-md-table {
   color: #d6d3cb;

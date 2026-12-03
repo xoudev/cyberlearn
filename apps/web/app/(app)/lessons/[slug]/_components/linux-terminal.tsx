@@ -690,7 +690,7 @@ export function LinuxTerminal(rawProps: LinuxTerminalProps): React.ReactElement 
       : finished && !expired
         ? "var(--cosmetic-accent)"
         : expired
-          ? "var(--color-category-cybersec)"
+          ? "var(--color-state-danger)"
           : reading.remaining < 5 * 60_000
             ? "var(--color-warning)"
             : "var(--color-text-secondary)";
@@ -727,11 +727,7 @@ export function LinuxTerminal(rawProps: LinuxTerminalProps): React.ReactElement 
       >
         <div style={{ display: "inline-flex", gap: 7, flexShrink: 0 }}>
           {(
-            [
-              "var(--color-category-cybersec)",
-              "var(--color-warning)",
-              "var(--cosmetic-accent)",
-            ] as const
+            ["var(--color-state-danger)", "var(--color-warning)", "var(--cosmetic-accent)"] as const
           ).map((c) => (
             <span key={c} style={{ width: 11, height: 11, borderRadius: "50%", background: c }} />
           ))}
@@ -855,7 +851,7 @@ export function LinuxTerminal(rawProps: LinuxTerminalProps): React.ReactElement 
             ) : phase === "error" ? (
               <p
                 role="alert"
-                style={{ margin: 0, color: "var(--color-category-cybersec)", maxWidth: 520 }}
+                style={{ margin: 0, color: "var(--color-state-danger)", maxWidth: 520 }}
               >
                 La machine n&apos;a pas pu démarrer. Ton navigateur est peut-être trop ancien, ou le
                 téléchargement a été interrompu : clique sur Redémarrer pour réessayer.

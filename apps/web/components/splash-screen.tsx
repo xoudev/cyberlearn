@@ -51,10 +51,13 @@ const SESSION_KEY = "cl-splash-shown";
  * animation.
  */
 const SKIP_SCRIPT =
-  "try{var k=document.currentScript&&document.currentScript.dataset.splashKey;" +
+  "try{var p=location.pathname;" +
+  "if(p==='/'||/^\\/(catalogue|glossaire|verify|legal|privacy|contact)(\\/|$)/.test(p)){" +
+  "document.documentElement.setAttribute('data-splash-seen','')" +
+  "}else{var k=document.currentScript&&document.currentScript.dataset.splashKey;" +
   "if(k){if(sessionStorage.getItem(k)){" +
   "document.documentElement.setAttribute('data-splash-seen','')" +
-  "}else{sessionStorage.setItem(k,'1')}}}catch(e){}";
+  "}else{sessionStorage.setItem(k,'1')}}}}catch(e){}";
 
 /** Without scripting there is no session marker, so it would play on every page. */
 const NOSCRIPT_CSS = `[data-splash]{display:none}`;

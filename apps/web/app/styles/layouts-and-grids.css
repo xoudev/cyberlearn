@@ -1,0 +1,501 @@
+/* Lessons catalog: 1 → 2 → 3 cols */
+.lessons-catalog-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+@media (min-width: 768px) {
+  .lessons-catalog-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+  }
+}
+@media (min-width: 1280px) {
+  .lessons-catalog-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* A lesson whose predecessor in the path is unfinished. Kept in the grid
+   rather than hidden: the catalogue is also how someone sizes up what is
+   there. Dimmed, capped by a lock chip, and its link goes to the path that
+   opens it instead of to the lesson. */
+.lesson-locked {
+  position: relative;
+  display: block;
+  height: 100%;
+  text-decoration: none;
+}
+.lesson-locked > *:first-child {
+  opacity: 0.38;
+  filter: saturate(0.35);
+  transition:
+    opacity 180ms ease,
+    filter 180ms ease;
+}
+.lesson-locked:hover > *:first-child,
+.lesson-locked:focus-visible > *:first-child {
+  opacity: 0.55;
+  filter: saturate(0.5);
+}
+.lesson-locked__chip {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100% - 28px);
+  padding: 5px 10px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: #c2bfb8;
+  background: #121418;
+  border: 1px solid #74767d;
+}
+.lesson-locked__chip svg {
+  flex: none;
+}
+.lesson-locked__path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: var(--color-text-muted);
+}
+
+/* Notes: the folder drawer grid. Cards rather than filter pills, so a folder
+   reads as somewhere a note can be put and dropped into. Same 1 → 2 → 3 ramp
+   as the lesson catalogue, so the two pages breathe alike. */
+
+/* Lessons/paths catalog header: stacked → side-by-side */
+.catalog-header-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+  margin-bottom: 32px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--color-border-default);
+  align-items: end;
+}
+@media (min-width: 1280px) {
+  .catalog-header-grid {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 48px;
+    margin-bottom: 40px;
+    padding-bottom: 32px;
+  }
+}
+
+/* Filter bar: wraps on mobile */
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 28px;
+}
+
+/* Défis / challenges grid: 1 → 2 */
+
+/* Défis stats strip: 3-col mobile → 5-col desktop */
+
+/* Generic 2-col responsive grid (paths catalog, profile, etc.) */
+
+/* Generic 3-col responsive grid (badges, etc.) */
+.grid-3-col {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+@media (min-width: 768px) {
+  .grid-3-col {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+  }
+}
+@media (min-width: 1280px) {
+  .grid-3-col {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Landing page - responsive layout */
+.landing-nav {
+  padding: 14px 16px;
+}
+@media (min-width: 768px) {
+  .landing-nav {
+    padding: 18px 32px;
+  }
+}
+@media (min-width: 1280px) {
+  .landing-nav {
+    padding: 18px 56px;
+  }
+}
+
+/* Nav action buttons container */
+.landing-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* "Connexion" link. The only way to sign in from a public page, so it is on
+   every width: a learner whose session expired opens the site on a phone. As
+   the bar narrows, what gives way is the rest of it: the padding of the link
+   itself (--nav-signin-x, read by the inline padding in public-navbar.tsx),
+   then the brand's name beside its logo. */
+.landing-nav-signin {
+  display: inline-flex;
+  --nav-signin-x: 20px;
+}
+@media (max-width: 599px) {
+  .landing-nav-actions {
+    gap: 8px;
+  }
+  .landing-nav-signin {
+    --nav-signin-x: 12px;
+  }
+}
+@media (max-width: 439px) {
+  .landing-nav-wordmark {
+    display: none;
+  }
+}
+@media (max-width: 339px) {
+  .landing-nav-signin {
+    --nav-signin-x: 8px;
+  }
+}
+
+/* CTA button text variants: the long one only where the bar has the room for it
+   beside "Connexion" and the app link (it was 480px, which overflowed up to
+   540px). */
+.landing-cta-long {
+  display: none;
+}
+.landing-cta-short {
+  display: inline;
+}
+@media (min-width: 640px) {
+  .landing-cta-long {
+    display: inline;
+  }
+  .landing-cta-short {
+    display: none;
+  }
+}
+
+.landing-hero-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 40px;
+  padding: 48px 16px 40px;
+}
+@media (min-width: 768px) {
+  .landing-hero-grid {
+    padding: 64px 32px 60px;
+    gap: 56px;
+  }
+}
+@media (min-width: 1024px) {
+  .landing-hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 72px;
+    padding: 96px 56px 80px;
+  }
+}
+
+.landing-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+@media (min-width: 640px) {
+  .landing-cta-row {
+    gap: 14px;
+  }
+}
+
+.landing-stats-strip {
+  padding: 14px 16px;
+}
+@media (min-width: 768px) {
+  .landing-stats-strip {
+    padding: 20px 32px;
+  }
+}
+@media (min-width: 1280px) {
+  .landing-stats-strip {
+    padding: 20px 56px;
+  }
+}
+
+.landing-section-pad {
+  padding: 48px 16px;
+}
+@media (min-width: 768px) {
+  .landing-section-pad {
+    padding: 72px 32px;
+  }
+}
+@media (min-width: 1280px) {
+  .landing-section-pad {
+    padding: 100px 56px;
+  }
+}
+
+.landing-section-pad-bottom {
+  padding: 0 16px 48px;
+}
+@media (min-width: 768px) {
+  .landing-section-pad-bottom {
+    padding: 0 32px 72px;
+  }
+}
+@media (min-width: 1280px) {
+  .landing-section-pad-bottom {
+    padding: 0 56px 100px;
+  }
+}
+
+.landing-cta-section {
+  padding: 64px 16px;
+}
+@media (min-width: 768px) {
+  .landing-cta-section {
+    padding: 96px 32px;
+  }
+}
+@media (min-width: 1280px) {
+  .landing-cta-section {
+    padding: 120px 56px;
+  }
+}
+
+.landing-footer-inner {
+  padding: 32px 16px;
+}
+@media (min-width: 768px) {
+  .landing-footer-inner {
+    padding: 40px 32px;
+  }
+}
+@media (min-width: 1280px) {
+  .landing-footer-inner {
+    padding: 40px 56px;
+  }
+}
+
+/* Onboarding page */
+.onboarding-content {
+  padding: 44px 16px 80px;
+}
+@media (min-width: 768px) {
+  .onboarding-content {
+    padding: 44px 32px 120px;
+  }
+}
+/* The panel of the onboarding screens drawn by hand (identity, avatar, the
+   placement test): the same square padding as OnboardingShell's panel, which
+   leaves 237px of a 375px phone to the content when it keeps the desktop's. */
+.onboarding-card {
+  padding: 26px 18px 22px;
+}
+@media (min-width: 640px) {
+  .onboarding-card {
+    padding: 32px 36px 28px;
+  }
+}
+/* The figures of the placement test (questions, duration, XP...): four columns
+   where they fit, two by two below, as their labels cannot be broken and four
+   of them ask for 320px or more. Their borders are drawn here, as they depend
+   on the number of columns. */
+.onboarding-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.onboarding-stats > * {
+  padding: 16px 14px;
+  min-width: 0;
+}
+.onboarding-stats > :nth-child(odd) {
+  border-right: 1px solid var(--color-border-default);
+}
+.onboarding-stats > :nth-child(n + 3) {
+  border-top: 1px solid var(--color-border-default);
+}
+@media (min-width: 640px) {
+  .onboarding-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .onboarding-stats > * {
+    border-right: 1px solid var(--color-border-default);
+  }
+  .onboarding-stats > :nth-child(n + 3) {
+    border-top: 0;
+  }
+  .onboarding-stats > :last-child {
+    border-right: 0;
+  }
+}
+/* The buttons that close an onboarding screen: side by side while they fit,
+   one under the other below that. */
+.onboarding-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.onboarding-actions > .btn {
+  flex: 1 1 auto;
+}
+/* A button's label is on one line (.btn is nowrap), and "Passer → Accéder au
+   dashboard" or "Accéder au tableau de bord →" is wider than a phone's panel:
+   below 640px the label breaks, and the button grows with it. */
+@media (max-width: 639px) {
+  .onboarding-card .btn,
+  .onboarding-actions > .btn {
+    height: auto;
+    min-height: 50px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.4;
+  }
+}
+/* The top bar of the onboarding pages drawn by hand: below 768px it has no
+   room for the step's labels and "Se déconnecter" together, and the button
+   was pushed off the right edge. The labels are decoration; the way out is
+   not. !important because the labels carry inline display styles. */
+@media (max-width: 767px) {
+  .onboarding-bar__label {
+    display: none !important;
+  }
+  .onboarding-bar__signout {
+    margin-left: auto;
+    position: relative;
+  }
+  /* The button is 32px tall in a 44px bar and stays so; its target reaches
+     the edges of the bar (44px), past its own border. */
+  .onboarding-bar__signout::after {
+    content: "";
+    position: absolute;
+    inset: -6px -4px;
+  }
+}
+
+/* Login page - responsive split */
+
+/* Contact page - responsive padding */
+.contact-wrapper {
+  padding: 24px 16px 80px !important;
+}
+@media (min-width: 768px) {
+  .contact-wrapper {
+    padding: 40px 24px 120px !important;
+  }
+}
+.contact-success {
+  padding: 48px 16px !important;
+}
+@media (min-width: 768px) {
+  .contact-success {
+    padding: 80px 24px !important;
+  }
+}
+
+/* Verify page - meta grid: 1-col mobile → 3/4-col desktop */
+.verify-meta-grid {
+  grid-template-columns: 1fr;
+}
+@media (min-width: 768px) {
+  .verify-meta-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Verify page - content padding */
+.verify-main-content {
+  padding: 32px 16px 60px;
+}
+@media (min-width: 768px) {
+  .verify-main-content {
+    padding: 52px 32px 80px;
+  }
+}
+
+/* Profile page - stats strip: 2-col mobile → 5-col desktop */
+.profile-stats-grid {
+  display: grid;
+  overflow: hidden;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 1024px) {
+  .profile-stats-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Profile page - stat cells: border logic via nth-child (avoids inline borderLeft breaking on 2-col mobile) */
+.profile-stats-cell {
+  position: relative;
+  padding: 24px 22px 22px;
+  overflow: hidden;
+  border-right: 1px solid var(--color-border-subtle);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.profile-stats-cell:nth-child(even) {
+  border-right: none;
+}
+.profile-stats-cell:last-child {
+  grid-column: 1 / -1;
+  border-right: none;
+  border-bottom: none;
+}
+@media (min-width: 1024px) {
+  .profile-stats-cell {
+    border-right: 1px solid var(--color-border-subtle);
+    border-bottom: none;
+    padding: 28px 24px 24px;
+  }
+  .profile-stats-cell:nth-child(even) {
+    border-right: 1px solid var(--color-border-subtle);
+  }
+  .profile-stats-cell:last-child {
+    grid-column: auto;
+    border-right: none;
+  }
+}
+
+/* Profile page - XP bar: stacked mobile → 3-col desktop */
+.profile-xp-bar {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 16px;
+  gap: 20px;
+}
+@media (min-width: 768px) {
+  .profile-xp-bar {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(120px, auto) 1fr minmax(160px, auto);
+    gap: 24px;
+    padding: 24px 24px;
+  }
+}
+@media (min-width: 1280px) {
+  .profile-xp-bar {
+    grid-template-columns: minmax(140px, auto) 1fr minmax(180px, auto);
+    gap: 32px;
+    padding: 28px 32px;
+  }
+}

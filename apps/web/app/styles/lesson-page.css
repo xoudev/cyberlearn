@@ -1,0 +1,834 @@
+/* ─── Lesson detail page ─────────────────────────────────────────────────── */
+/* One column (lessons/[slug]/page.tsx): a compact header, the lesson's
+   toolbar stuck under the navbar, the article, then the next lesson, the
+   rating and the questions, all on the same left edge. In the article, the
+   prose takes the column up to the lesson's measure (article.lesson-content >
+   p and its kin, above) and a component sits in its block, in that measure or
+   at the column's width (.lesson-block). The plan and the notes are drawers
+   opened from the toolbar. The editor's preview (app/preview) draws on the
+   same classes. */
+.lesson-page {
+  /* The longest line the lesson's prose, its header's lede and a component in
+     the prose's width run to: the column's width up to ultra-wide screens,
+     about 140 characters of the prose's 17px. It was 90 characters, half of
+     a 1920px screen's column. */
+  --lesson-measure: 95rem;
+  /* width:100% + min-width:0 pin the column to the content area. Without them
+     the block is a flex item (of <main>) that content-sizes to its widest
+     descendant (a wide component), blowing the whole lesson past the viewport
+     on mobile instead of letting that component scroll inside itself. */
+  width: 100%;
+  min-width: 0;
+}
+
+/* A lesson's anchors, and each new section (lesson-stepper.tsx), land below
+   the navbar and the toolbar both: STICKY_TOP + LESSON_TOOLBAR_HEIGHT in
+   lib/chrome.ts. */
+html:has(.lesson-toolbar) {
+  scroll-padding-top: 136px;
+}
+
+/* An administrator reading a lesson nobody else can open yet: said once, at
+   the top, in the amber the site keeps for "not final". */
+.lesson-review-banner {
+  margin: 0 0 24px;
+  padding: 12px 16px;
+  border: 1px solid rgba(255, 181, 71, 0.45);
+  background: rgba(255, 181, 71, 0.07);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+.lesson-review-banner b {
+  color: var(--color-rarity-legendary);
+  font-weight: 700;
+}
+
+/* The header (lesson-header.tsx), on the column's left edge: the domain, the
+   title in the display face, the lede in the prose's measure, then four
+   facts on one line between hairlines. */
+.lesson-head {
+  margin: 0 0 30px;
+}
+.lesson-head .pg-crumb {
+  margin-bottom: 20px;
+}
+.lesson-head__title {
+  margin: 0 0 16px;
+  font-family: var(--font-display, var(--font-sans));
+  font-weight: 700;
+  font-size: clamp(36px, 4.8vw, 68px);
+  line-height: 1;
+  letter-spacing: -0.025em;
+  color: var(--color-text-primary);
+  overflow-wrap: break-word;
+}
+.lesson-head__lede {
+  max-width: var(--lesson-measure);
+  margin: 0 0 24px;
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+}
+.lesson-head__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: 14px 0;
+  list-style: none;
+  border-block: 1px solid #303137;
+}
+/* A fact about the lesson: plain words, a hairline between two. The duration
+   and the XP are data, in the code face; where the reader is closes the
+   line, marked by a square: the accent while it is read, a check once it is
+   finished. */
+.lesson-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding: 0 16px;
+  border-left: 1px solid #303137;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #c2bfb8;
+  white-space: nowrap;
+}
+.lesson-chip:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.lesson-chip[data-kind="data"] {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.lesson-chip--status {
+  margin-left: auto;
+  padding-right: 0;
+  border-left: 0;
+  color: #f4f2ed;
+  font-weight: 500;
+}
+.lesson-chip__mark {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  background: var(--cosmetic-accent);
+}
+.lesson-chip--status[data-completed="true"] .lesson-chip__mark {
+  width: 10px;
+  height: 6px;
+  background: none;
+  border-left: 2px solid var(--color-success);
+  border-bottom: 2px solid var(--color-success);
+  transform: translateY(-2px) rotate(-45deg);
+}
+@media (max-width: 600px) {
+  .lesson-head__chips {
+    row-gap: 10px;
+  }
+  .lesson-chip--status {
+    flex-basis: 100%;
+    margin-left: 0;
+    padding-left: 0;
+  }
+}
+
+/* ─── Lesson toolbar (lesson-toolbar.tsx) ─────────────────────────────────
+   Its top and its height come inline, from lib/chrome.ts. Over the lesson
+   like the navbar is over the page: under the navbar (40), above what floats
+   in the article (a glossary tip is 30). A flat panel, no blur: what scrolls
+   under it is hidden, not frosted. Its controls are squares of 44px at every
+   width, which the 56px bar holds inside its borders.
+
+   What it shows depends on its own width, which the app sidebar changes as
+   much as the window does: the count and icons on a phone, the segments as
+   a strip along the bar's bottom edge; then the words of the two steps, the
+   words of the tools, the XP of the last step; then the name of the section
+   beside the count, over its segments, which are then the pointer's way to a
+   section. */
+.lesson-toolbar {
+  container: lesson-toolbar / inline-size;
+  position: sticky;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 36px;
+  padding: 0 5px 0 14px;
+  border: 1px solid #303137;
+  background: #121418;
+  color: #f4f2ed;
+  font-family: var(--font-interface), sans-serif;
+}
+.lesson-toolbar__where {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+/* "03/14": the section in the display face, the total in the meta grey. */
+.lesson-toolbar__count {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: baseline;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.lesson-toolbar__count b {
+  font-size: 30px;
+  font-weight: 700;
+  color: #f4f2ed;
+}
+.lesson-toolbar__total {
+  margin-left: 2px;
+  font-size: 17px;
+  color: #aaa79f;
+}
+/* "Section" is read out, not drawn: the numbers and the name say it. */
+.lesson-toolbar__word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Narrow, the segments run along the bottom edge, the whole bar's width:
+   beside the count and four buttons there was room for 23 pixels of them. */
+.lesson-toolbar__track {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.lesson-toolbar__name {
+  display: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  color: #c2bfb8;
+}
+/* One segment per section: read (light), on screen (the accent), reached
+   before (outlined grey), still shut (a separator's grey). A segment the
+   reader may open is a button: its target runs past the 6px it draws. */
+.lesson-toolbar__segments {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+.lesson-toolbar__segment {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 1px;
+  height: 3px;
+  padding: 0;
+  border: 0;
+  background: #303137;
+}
+.lesson-toolbar__segment[data-state="done"] {
+  background: #c2bfb8;
+}
+.lesson-toolbar__segment[data-state="current"] {
+  background: var(--cosmetic-accent);
+}
+button.lesson-toolbar__segment {
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+button.lesson-toolbar__segment[data-state="ahead"] {
+  background: #74767d;
+}
+button.lesson-toolbar__segment::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+button.lesson-toolbar__segment:hover {
+  background: #f4f2ed;
+}
+.lesson-toolbar__group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.lesson-toolbar__sep {
+  width: 1px;
+  height: 28px;
+  flex-shrink: 0;
+  background: #303137;
+}
+/* The bar's controls: square, 44px, an outline that the hover fills. */
+.lesson-toolbar__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border: 1px solid #303137;
+  background: transparent;
+  color: #f4f2ed;
+  font:
+    500 13px / 1 var(--font-interface),
+    sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+.lesson-toolbar__btn:hover:not(:disabled) {
+  background: #191c22;
+  border-color: #74767d;
+}
+.lesson-toolbar__btn:focus-visible {
+  outline: 2px solid var(--cosmetic-accent-hover);
+  outline-offset: 2px;
+}
+.lesson-toolbar__btn:disabled {
+  color: #74767d;
+  cursor: not-allowed;
+}
+/* The step forward is the bar's one action in the accent. */
+.lesson-toolbar__btn--next {
+  background: var(--cosmetic-accent);
+  border-color: var(--cosmetic-accent);
+  color: #0b0c0e;
+  font-weight: 600;
+}
+.lesson-toolbar__btn--next:hover:not(:disabled) {
+  background: var(--cosmetic-accent-hover);
+  border-color: var(--cosmetic-accent-hover);
+}
+.lesson-toolbar__btn--next:disabled {
+  background: #191c22;
+  border-color: #303137;
+  color: #aaa79f;
+}
+/* A drawer open, the focus mode on: the tool turns to chalk. */
+.lesson-toolbar__btn[aria-expanded="true"],
+.lesson-toolbar__btn[aria-pressed="true"] {
+  background: #eae7df;
+  border-color: #eae7df;
+  color: #141518;
+}
+.lesson-toolbar__btn[aria-expanded="true"]:hover,
+.lesson-toolbar__btn[aria-pressed="true"]:hover {
+  background: #f4f2ed;
+  border-color: #f4f2ed;
+}
+.lesson-toolbar__icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.lesson-toolbar__label,
+.lesson-toolbar__xp,
+.lesson-toolbar .lesson-toolbar__focus {
+  display: none;
+}
+/* The XP the last step gives, as data on the accent. */
+.lesson-toolbar__xp {
+  align-items: center;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid rgba(11, 12, 14, 0.35);
+  font:
+    600 11px / 1 var(--font-mono),
+    monospace;
+}
+/* The lesson being saved: a square filling, left to right, while the
+   server answers. Still and half full with reduced motion. */
+.lesson-toolbar__busy {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 2px solid currentColor;
+}
+.lesson-toolbar__busy > span {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  transform-origin: left center;
+  animation: lesson-toolbar-busy 900ms ease-in-out infinite;
+}
+@keyframes lesson-toolbar-busy {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+/* Below 1024px the sidebar is a drawer over the page: nothing to fold. */
+@media (min-width: 1024px) {
+  .lesson-toolbar .lesson-toolbar__focus {
+    display: inline-flex;
+  }
+}
+@container lesson-toolbar (min-width: 560px) {
+  .lesson-toolbar__btn {
+    padding: 0 14px;
+  }
+  .lesson-toolbar__steps .lesson-toolbar__label {
+    display: inline;
+  }
+}
+@container lesson-toolbar (min-width: 760px) {
+  .lesson-toolbar__label {
+    display: inline;
+  }
+}
+@container lesson-toolbar (min-width: 820px) {
+  .lesson-toolbar__xp {
+    display: inline-flex;
+  }
+}
+@container lesson-toolbar (min-width: 880px) {
+  .lesson-toolbar {
+    gap: 16px;
+    padding-left: 18px;
+  }
+  .lesson-toolbar__track {
+    position: static;
+    flex: 1;
+    min-width: 0;
+    pointer-events: auto;
+  }
+  .lesson-toolbar__name {
+    display: block;
+  }
+  .lesson-toolbar__segments {
+    gap: 3px;
+    overflow: visible;
+  }
+  .lesson-toolbar__segment {
+    min-width: 2px;
+    height: 6px;
+  }
+}
+/* A segment is a pointer's shortcut, a few pixels tall: under a thumb the
+   plan and the two steps, 44px each, do its work. */
+@media (pointer: coarse) {
+  .lesson-toolbar__segments {
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lesson-toolbar__btn,
+  button.lesson-toolbar__segment {
+    transition: none;
+  }
+  .lesson-toolbar__busy > span {
+    animation: none;
+    transform: scaleX(0.5);
+  }
+}
+
+/* What closes the section on screen (lesson-stepper.tsx): on the article's
+   left edge, in the prose's measure. */
+.lesson-end,
+.lesson-pending {
+  max-width: var(--lesson-measure);
+  margin-inline: 0;
+}
+.lesson-pending {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  margin-bottom: 0;
+  padding: 12px 16px;
+  background: #121418;
+  border: 1px solid #303137;
+  border-left: 3px solid var(--color-warning);
+  font:
+    500 13px / 1.6 var(--font-interface),
+    sans-serif;
+  color: var(--color-warning);
+}
+
+/* ─── The plan of a lesson, in its drawer (lesson-toolbar.tsx) ────────────
+   One row per section between hairlines: its number in the display face,
+   its name, and a mark that says its state with the words read after it
+   (terminée, en cours, à venir). The section on screen is on chalk; a
+   section still shut keeps its name, beside a lock. */
+.lesson-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 16px 20px 24px;
+}
+.lesson-plan__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #303137;
+}
+.lesson-plan__list > li {
+  border-bottom: 1px solid #303137;
+}
+.lesson-plan__item {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 12px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: transparent;
+  text-align: left;
+  font:
+    400 14px / 1.4 var(--font-interface),
+    sans-serif;
+  color: #aaa79f;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    color 150ms ease;
+}
+.lesson-plan__item[data-state="done"] {
+  color: #c2bfb8;
+}
+.lesson-plan__item[aria-current="step"] {
+  background: #eae7df;
+  color: #141518;
+  font-weight: 600;
+  border-left-color: var(--cosmetic-accent-ink);
+}
+.lesson-plan__item:not(:disabled):not([aria-current]):hover {
+  background: #191c22;
+  color: #f4f2ed;
+}
+.lesson-plan__item:disabled {
+  cursor: default;
+}
+.lesson-plan__item:focus-visible {
+  outline: 2px solid var(--cosmetic-accent-hover);
+  outline-offset: -2px;
+}
+.lesson-plan__item[aria-current="step"]:focus-visible {
+  outline-color: #141518;
+}
+.lesson-plan__num {
+  font:
+    700 22px / 1 var(--font-display),
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #74767d;
+}
+.lesson-plan__item[data-state="done"] .lesson-plan__num,
+.lesson-plan__item[data-state="done"] .lesson-plan__mark {
+  color: var(--cosmetic-accent-hover);
+}
+.lesson-plan__item[aria-current="step"] .lesson-plan__num {
+  color: var(--cosmetic-accent-ink);
+}
+.lesson-plan__mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+.lesson-plan__mark svg {
+  width: 16px;
+  height: 16px;
+}
+.lesson-plan__here {
+  width: 8px;
+  height: 8px;
+  background: var(--cosmetic-accent-ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lesson-plan__item {
+    transition: none;
+  }
+}
+
+/* ─── The notes of a lesson, docked (note-drawer.tsx) ─────────────────────
+   From 1440px the notes sit beside the lesson rather than over it: below the
+   navbar (NAVBAR_HEIGHT) instead of across it, and the page makes room for
+   them, so the lesson's column ends where they begin. The widths are
+   NOTE_DRAWER_WIDTH's. */
+.side-drawer--docked.lesson-notes {
+  top: 56px;
+}
+main:has(.lesson-notes.side-drawer--docked) {
+  padding-right: 400px;
+}
+main:has(.lesson-notes--wide.side-drawer--docked) {
+  padding-right: 560px;
+}
+.lesson-notes .side-drawer__foot {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+/* The lesson the note belongs to, under the drawer's head: a line of meta
+   and the title, on the raised surface. */
+.lesson-notes__lesson {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 14px 20px;
+  border-bottom: 1px solid #303137;
+  background: #191c22;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.lesson-notes__lesson > span {
+  font-size: 12px;
+  color: #aaa79f;
+}
+.lesson-notes__lesson > b {
+  font-weight: 600;
+  color: #f4f2ed;
+  overflow-wrap: anywhere;
+}
+/* The note's editor (components/notes/editor): it fills the drawer under the
+   lesson's line, its toolbar on top and its footer kept by the drawer. */
+.lesson-notes__editor-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lesson-notes__editor-wrap .note-editor {
+  border: 0;
+  flex: 1;
+}
+/* "Ajouter à mes notes" (add-to-notes.tsx): over the passage selected. */
+.add-to-notes {
+  position: fixed;
+  z-index: 60;
+  translate: -50% -100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  color: var(--cosmetic-accent-ink, #0b0c0e);
+  background: var(--cosmetic-accent);
+  border: 0;
+  border-radius: 0;
+  box-shadow: 0 10px 24px #0009;
+  font:
+    600 13px var(--font-interface),
+    sans-serif;
+  cursor: pointer;
+}
+.add-to-notes:hover {
+  background: var(--cosmetic-accent-hover);
+}
+.add-to-notes:focus-visible {
+  outline: 2px solid #f4f2ed;
+  outline-offset: 2px;
+}
+/* "Agrandir" (note-drawer.tsx) and the editor's tools. The sizes are here,
+   not inline, so that a touch screen can give them the 44px a thumb needs;
+   the close button of the same drawer follows. */
+.lesson-notes__tool {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0;
+  color: #c2bfb8;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 14px;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease;
+}
+.lesson-notes__tool:hover {
+  background: #191c22;
+  border-color: #303137;
+  color: #f4f2ed;
+}
+.lesson-notes__expand {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  border: 1px solid #74767d;
+  color: #c2bfb8;
+  cursor: pointer;
+}
+.lesson-notes__expand[aria-pressed="true"] {
+  background: #eae7df;
+  border-color: #eae7df;
+  color: #141518;
+}
+/* The footer: how the save went, marked by a square in its colour, then the
+   words, the count and the way to every note. */
+.lesson-notes__status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lesson-notes__status-mark {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  background: var(--cosmetic-accent);
+}
+.lesson-notes__status-mark[data-status="saving"] {
+  background: var(--color-warning);
+}
+.lesson-notes__status-mark[data-status="error"] {
+  background: var(--color-danger);
+}
+.lesson-notes__retry {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--cosmetic-accent-hover);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.lesson-notes__facts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.lesson-notes__all {
+  color: var(--cosmetic-accent-hover);
+  text-decoration: none;
+}
+.lesson-notes__all:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lesson-notes__tool {
+    transition: none;
+  }
+}
+@media (pointer: coarse) {
+  .lesson-notes__expand,
+  .lesson-notes .side-drawer__close,
+  .note-editor__tool {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ─── The bar under the lesson (next-bar.tsx) ──────────────────────────────
+   What comes next beside its action, or above it on a narrow screen, where
+   the two side by side are wider than the bar. */
+.lesson-next-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.lesson-next-bar__preview {
+  border-bottom: 1px solid var(--color-border-default);
+}
+.lesson-next-bar__actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+}
+/* Why the next lesson is not open yet, beside its disabled button. */
+.lesson-next-bar__hint {
+  margin: 0;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+@media (min-width: 768px) {
+  .lesson-next-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .lesson-next-bar__preview {
+    border-bottom: 0;
+    border-right: 1px solid var(--color-border-default);
+  }
+  .lesson-next-bar__actions {
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+  }
+  .lesson-next-bar__hint {
+    display: flex;
+    align-items: center;
+    max-width: 240px;
+    padding: 0 24px;
+    border-right: 1px solid var(--color-border-default);
+  }
+}
+
+.lesson-rating-qa-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 40px;
+  padding-top: 36px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+@media (min-width: 1280px) {
+  .lesson-rating-qa-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    gap: 32px;
+    margin-top: 56px;
+    padding-top: 48px;
+  }
+}
+
+/* ─── Lesson author byline, in the plan's drawer ─────────────────────────── */
+.lesson-author-card {
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-sunken);
+  transition:
+    border-color 150ms ease,
+    background 150ms ease;
+}
+/* Only the linked byline lights up: an erased or private author is not
+   clickable, so a hover state there would promise a profile that is not
+   coming. */
+a:hover > .lesson-author-card {
+  border-color: color-mix(in srgb, var(--cosmetic-accent) 40%, transparent);
+  background: color-mix(in srgb, var(--cosmetic-accent) 3%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lesson-author-card {
+    transition: none;
+  }
+}

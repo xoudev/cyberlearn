@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import React from "react";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readGlobalsCss } from "@/test/css";
 import { stubMatchMedia, type MatchMediaStub } from "@/test/match-media";
 import { NAVBAR_HEIGHT } from "@/lib/chrome";
 
@@ -328,7 +327,7 @@ describe("over the page or beside it", () => {
 
   it("is given its room by the page: globals.css carries the docked widths", () => {
     // CSS cannot import the numbers, so the stylesheet carries a copy of them.
-    const css = readFileSync(path.resolve(__dirname, "../../../../../globals.css"), "utf8");
+    const css = readGlobalsCss();
     expect(css).toContain(`padding-right: ${String(NOTE_DRAWER_WIDTH.narrow)}px;`);
     expect(css).toContain(`padding-right: ${String(NOTE_DRAWER_WIDTH.wideDocked)}px;`);
     expect(css).toMatch(
@@ -344,7 +343,7 @@ describe("over the page or beside it", () => {
     expect(expand.getAttribute("style")).toBeNull();
 
     // The editor's tools (components/notes/editor) take the same rule.
-    const css = readFileSync(path.resolve(__dirname, "../../../../../globals.css"), "utf8");
+    const css = readGlobalsCss();
     expect(css).toMatch(
       /@media \(pointer: coarse\) \{\s*\.lesson-notes__expand,\s*\.lesson-notes \.side-drawer__close,\s*\.note-editor__tool \{\s*width: 44px;\s*height: 44px;/,
     );

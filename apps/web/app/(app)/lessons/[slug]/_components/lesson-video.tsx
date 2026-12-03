@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { logger } from "@cyberlearn/lib/logger";
 
 const lessonVideoPropsSchema = z.object({
   src: z.string().min(1),
@@ -20,7 +21,7 @@ export function LessonVideo(rawProps: LessonVideoProps): React.JSX.Element {
   const result = lessonVideoPropsSchema.safeParse(rawProps);
   if (!result.success) {
     if (process.env.NODE_ENV !== "production") {
-      console.warn("[LessonVideo] invalid props:", z.flattenError(result.error));
+      logger.warn({ details: z.flattenError(result.error) }, "[LessonVideo] invalid props");
     }
     return (
       <div

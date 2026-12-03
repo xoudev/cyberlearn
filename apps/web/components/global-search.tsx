@@ -57,6 +57,8 @@ export function GlobalSearch(): React.ReactElement {
   const [term, setTerm] = useState("");
   const [groups, setGroups] = useState<SearchGroup[]>([]);
   const [open, setOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchError, setSearchError] = useState(false);
   const [loading, setLoading] = useState(false);
   const [cursor, setCursor] = useState(0);
   /** The term the shown results belong to, so "no results" never lies mid-flight. */
@@ -82,15 +84,20 @@ export function GlobalSearch(): React.ReactElement {
       setGroups([]);
       setAnswered("");
       setLoading(false);
+      setSearchError(false);
       return;
     }
 
     const controller = new AbortController();
     setLoading(true);
+    setSearchError(false);
     const timer = setTimeout(() => {
       fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal })
-        .then((response) => (response.ok ? response.json() : { groups: [] }))
-        .then((payload: { groups?: SearchGroup[] }) => {
+        .then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
+          return response.json() as Promise<{ groups?: SearchGroup[] }>;
+        })
+        .then((payload) => {
           setGroups(payload.groups ?? []);
           setAnswered(trimmed);
           setCursor(0);
@@ -98,7 +105,11 @@ export function GlobalSearch(): React.ReactElement {
         })
         .catch(() => {
           // An aborted request is the normal case here: the reader kept typing.
-          if (!controller.signal.aborted) setLoading(false);
+          if (!controller.signal.aborted) {
+            setGroups([]);
+            setSearchError(true);
+            setLoading(false);
+          }
         });
     }, DEBOUNCE_MS);
 
@@ -176,142 +187,196 @@ export function GlobalSearch(): React.ReactElement {
   }
 
   const showPanel = open && trimmed.length >= MIN_LENGTH;
-  const nothingFound = answered === trimmed && !loading && results.length === 0;
+  const nothingFound = !searchError && answered === trimmed && !loading && results.length === 0;
   let index = -1;
 
   return (
-    <div ref={boxRef} className="chrome-search hidden md:block" data-global-search="">
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 16 16"
-        fill="none"
+    <>
+      <button
+        type="button"
+        className="md:hidden inline-flex items-center justify-center"
+        aria-label="Rechercher sur CyberLearn"
+        aria-expanded={mobileOpen}
+        onClick={() => {
+          setMobileOpen((prev) => {
+            const next = !prev;
+            if (next) {
+              setOpen(true);
+              queueMicrotask(() => {
+                inputRef.current?.focus();
+              });
+            }
+            return next;
+          });
+        }}
         style={{
-          position: "absolute",
-          left: 12,
-          top: 20,
-          transform: "translateY(-50%)",
+          width: 44,
+          height: 44,
+          background: "transparent",
+          border: "1px solid var(--color-border-default)",
           color: "var(--color-text-secondary)",
-          pointerEvents: "none",
+          cursor: "pointer",
+          flexShrink: 0,
         }}
-        aria-hidden="true"
       >
-        <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M11 11 L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-
-      <input
-        ref={inputRef}
-        type="search"
-        value={term}
-        onChange={(event) => {
-          setTerm(event.target.value);
-          setOpen(true);
-        }}
-        onFocus={() => {
-          setOpen(true);
-        }}
-        onKeyDown={onInputKey}
-        placeholder="Rechercher un parcours, une leçon, une note…"
-        className="navbar-search-input"
-        style={{
-          width: "100%",
-          height: 40,
-          padding: "0 60px 0 36px",
-          background: "#121418",
-          border: "1px solid #303137",
-          borderRadius: 0,
-          color: "#f4f2ed",
-          fontFamily: "var(--font-interface)",
-          fontSize: 13,
-          outline: "none",
-        }}
-        aria-label="Rechercher"
-        aria-keyshortcuts="Control+K Meta+K"
-        role="combobox"
-        aria-expanded={showPanel}
-        aria-controls="global-search-results"
-        aria-autocomplete="list"
-        aria-activedescendant={
-          showPanel && results[cursor] ? `gs-opt-${String(cursor)}` : undefined
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M11 11 L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      </button>
+      <div
+        ref={boxRef}
+        className={
+          mobileOpen
+            ? "chrome-search block fixed left-3 right-3 top-[60px] z-50 md:static md:block"
+            : "chrome-search hidden md:block"
         }
-      />
-
-      <span
-        style={{
-          position: "absolute",
-          right: 8,
-          top: 20,
-          transform: "translateY(-50%)",
-          fontFamily: "var(--font-mono)",
-          fontSize: 12,
-          color: "#aaa79f",
-          border: "1px solid #303137",
-          padding: "1px 5px",
-          borderRadius: 0,
-          pointerEvents: "none",
-          opacity: term.length > 0 ? 0 : 1,
-          transition: "opacity 140ms ease",
-        }}
+        data-global-search=""
       >
-        {shortcut}
-      </span>
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          style={{
+            position: "absolute",
+            left: 12,
+            top: 20,
+            transform: "translateY(-50%)",
+            color: "var(--color-text-secondary)",
+            pointerEvents: "none",
+          }}
+          aria-hidden="true"
+        >
+          <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M11 11 L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
 
-      {showPanel ? (
-        <div id="global-search-results" role="listbox" aria-label="Résultats" className="gs-panel">
-          {groups.map((group) => (
-            <div key={group.kind}>
-              <div className="gs-group-label">{group.label}</div>
-              {group.results.map((result) => {
-                index += 1;
-                const position = index;
-                return (
-                  <SearchRow
-                    key={`${result.kind}-${result.id}`}
-                    result={result}
-                    active={position === cursor}
-                    optionId={`gs-opt-${String(position)}`}
-                    onHover={() => {
-                      setCursor(position);
-                    }}
-                    onPick={() => {
-                      go(result.href);
-                    }}
-                  />
-                );
-              })}
-            </div>
-          ))}
+        <input
+          ref={inputRef}
+          type="search"
+          value={term}
+          onChange={(event) => {
+            setTerm(event.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => {
+            setOpen(true);
+          }}
+          onKeyDown={onInputKey}
+          placeholder="Rechercher un parcours, une leçon, une note…"
+          className="navbar-search-input"
+          style={{
+            width: "100%",
+            height: 40,
+            padding: "0 60px 0 36px",
+            background: "#121418",
+            border: "1px solid #303137",
+            borderRadius: 0,
+            color: "#f4f2ed",
+            fontFamily: "var(--font-interface)",
+            fontSize: 13,
+            outline: "none",
+          }}
+          aria-label="Rechercher"
+          aria-keyshortcuts="Control+K Meta+K"
+          role="combobox"
+          aria-expanded={showPanel}
+          aria-controls="global-search-results"
+          aria-autocomplete="list"
+          aria-activedescendant={
+            showPanel && results[cursor] ? `gs-opt-${String(cursor)}` : undefined
+          }
+        />
 
-          {nothingFound ? (
-            <div className="gs-empty">
-              Aucun résultat pour «&nbsp;{trimmed}&nbsp;»
-              <button
-                type="button"
-                className="gs-empty-action"
-                onClick={() => {
-                  go(`/lessons?q=${encodeURIComponent(trimmed)}`);
-                }}
-              >
-                Chercher dans le catalogue
-              </button>
-            </div>
-          ) : null}
+        <span
+          style={{
+            position: "absolute",
+            right: 8,
+            top: 20,
+            transform: "translateY(-50%)",
+            fontFamily: "var(--font-mono)",
+            fontSize: 12,
+            color: "#aaa79f",
+            border: "1px solid #303137",
+            padding: "1px 5px",
+            borderRadius: 0,
+            pointerEvents: "none",
+            opacity: term.length > 0 ? 0 : 1,
+            transition: "opacity 140ms ease",
+          }}
+        >
+          {shortcut}
+        </span>
 
-          {loading && results.length === 0 && !nothingFound ? (
-            <div className="gs-empty">Recherche…</div>
-          ) : null}
+        {showPanel ? (
+          <div
+            id="global-search-results"
+            role="listbox"
+            aria-label="Résultats"
+            className="gs-panel"
+          >
+            {groups.map((group) => (
+              <div key={group.kind}>
+                <div className="gs-group-label">{group.label}</div>
+                {group.results.map((result) => {
+                  index += 1;
+                  const position = index;
+                  return (
+                    <SearchRow
+                      key={`${result.kind}-${result.id}`}
+                      result={result}
+                      active={position === cursor}
+                      optionId={`gs-opt-${String(position)}`}
+                      onHover={() => {
+                        setCursor(position);
+                      }}
+                      onPick={() => {
+                        go(result.href);
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            ))}
 
-          {results.length > 0 ? (
-            <div className="gs-footer">
-              <span>↑↓ naviguer</span>
-              <span>↵ ouvrir</span>
-              <span>esc fermer</span>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
+            {searchError ? (
+              <div className="gs-empty" role="alert">
+                Recherche indisponible pour le moment. Réessaie.
+              </div>
+            ) : null}
+
+            {nothingFound ? (
+              <div className="gs-empty">
+                Aucun résultat pour «&nbsp;{trimmed}&nbsp;»
+                <button
+                  type="button"
+                  className="gs-empty-action"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    go(`/lessons?q=${encodeURIComponent(trimmed)}`);
+                  }}
+                >
+                  Chercher dans le catalogue
+                </button>
+              </div>
+            ) : null}
+
+            {loading && results.length === 0 && !nothingFound && !searchError ? (
+              <div className="gs-empty">Recherche…</div>
+            ) : null}
+
+            {results.length > 0 ? (
+              <div className="gs-footer">
+                <span>↑↓ naviguer</span>
+                <span>↵ ouvrir</span>
+                <span>esc fermer</span>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </>
   );
 }
 

@@ -440,6 +440,50 @@ export function LessonStepper({
         </p>
       )}
 
+      {/* End-of-section navigation so the learner does not have to climb back to the sticky bar. */}
+      {totalSteps > 1 || (!isCompleted && !reviewing) ? (
+        <nav
+          aria-label="Navigation de la section"
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            marginTop: 28,
+            paddingTop: 20,
+            borderTop: "1px solid var(--color-border-subtle)",
+          }}
+        >
+          {currentStep > 0 ? (
+            <button type="button" className="btn btn--ghost" onClick={handlePrev}>
+              ← Section précédente
+            </button>
+          ) : (
+            <span />
+          )}
+          {!isLastStep ? (
+            <button
+              type="button"
+              className="btn btn--accent"
+              disabled={!canAdvance}
+              onClick={handleNext}
+            >
+              Section suivante →
+            </button>
+          ) : !isCompleted && !reviewing ? (
+            <button
+              type="button"
+              className="btn btn--accent"
+              disabled={!canAdvance || isPending}
+              onClick={handleNext}
+            >
+              {isPending ? "Validation…" : `Terminer la leçon (+${String(xpReward)} XP)`}
+            </button>
+          ) : null}
+        </nav>
+      ) : null}
+
       {isCompleted && isLastStep && <CompletionBanner xpReward={xpReward} />}
 
       {completionResult !== null && (

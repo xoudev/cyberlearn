@@ -1,7 +1,5 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { cssBlock, cssValue, mediaRule } from "@/test/css";
+import { cssBlock, cssValue, mediaRule, readGlobalsCss } from "@/test/css";
 
 /**
  * "Ajouter" beside a player of the leaderboard or a classmate was about 17px
@@ -12,7 +10,7 @@ import { cssBlock, cssValue, mediaRule } from "@/test/css";
  * There is no layout in jsdom, so the stylesheet's rules are what is checked.
  */
 
-const SHEET = readFileSync(path.resolve(__dirname, "../../app/globals.css"), "utf8");
+const SHEET = readGlobalsCss();
 const TOUCH = "(pointer: coarse)";
 
 function required(body: string | undefined, what: string): string {

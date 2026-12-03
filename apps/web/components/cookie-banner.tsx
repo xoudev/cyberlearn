@@ -94,7 +94,7 @@ export function CookieBanner({ initialConsent }: CookieBannerProps): React.JSX.E
             href="/privacy#cookies"
             style={{ color: "var(--cosmetic-accent-hover)", textDecoration: "underline" }}
           >
-            En savoir plus
+            Politique de confidentialité
           </Link>
         </p>
 

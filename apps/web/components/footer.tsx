@@ -28,7 +28,7 @@ export function Footer({ signedIn = false }: { signedIn?: boolean }): React.JSX.
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
-        <span className="py-2">© {new Date().getFullYear()} Cyber Learn</span>
+        <span className="py-2">© {new Date().getFullYear()} CyberLearn</span>
         <nav aria-label="Liens de pied de page" className="flex flex-wrap gap-x-4">
           <Link href={signedIn ? newRequestHref() : "/contact"} className={LINK}>
             Contact

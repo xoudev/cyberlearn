@@ -5,23 +5,13 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ModalShell } from "@cyberlearn/ui";
 import { toast } from "sonner";
 import type { Category } from "@cyberlearn/db";
-import { extractWikiLinks, normalizeNoteTitle } from "@cyberlearn/lib/notes/rich-markdown";
-import { folderDescendants, NOTE_TRASH_DAYS, parentMap } from "@cyberlearn/lib/notes/workspace";
-import { CATEGORY_META } from "@cyberlearn/lib/content/vocabulary";
+import { extractWikiLinks } from "@cyberlearn/lib/notes/rich-markdown";
+import { folderDescendants, parentMap } from "@cyberlearn/lib/notes/workspace";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { RichNote } from "@/lib/markdown/render-rich-note";
 import { useSlashFocus } from "@/hooks/use-slash-focus";
-import {
-  ALL_NOTES_ROOT,
-  buildNotesZip,
-  downloadBytes,
-  noteFileContent,
-  safeFileName,
-  type ArchiveNote,
-} from "@/lib/notes/archive";
+import { buildNotesZip, downloadBytes, noteFileContent, safeFileName } from "@/lib/notes/archive";
 import {
   attachNoteAction,
   createNoteAction,
@@ -43,124 +33,40 @@ import {
   renameFolderAction,
 } from "../_actions/folder-actions";
 import { noteCardCountsAction } from "../_actions/card-actions";
-import { dismissSharedNoteAction, reportSharedNoteAction } from "../_actions/share-actions";
-import { NOTE_REPORT_SENT } from "@cyberlearn/lib/notes/report-reasons";
-import {
-  ContextMenu,
-  useContextMenu,
-  type MenuEntry,
-} from "@/components/context-menu/context-menu";
-import {
-  Btn,
-  CardsReviewDialog,
-  ConfirmDialog,
-  EMPTY_FOLDER_DRAFT,
-  FolderDialog,
-  FolderPickerDialog,
-  ImportDialog,
-  LessonPickerDialog,
-  ReceivedNoteDialog,
-  type FolderDraft,
-  type LessonChoice,
-} from "./dialogs";
+import { ContextMenu, useContextMenu } from "@/components/context-menu/context-menu";
+import { EMPTY_FOLDER_DRAFT, type FolderDraft, type LessonChoice } from "./dialogs";
 import { FolderTree, type WorkspaceView } from "./folder-tree";
-import { NoteList } from "./note-list";
-import { NotePane } from "./note-pane";
-import { ShareDialog } from "./share-dialog";
 import {
   FOLDER_DEFAULT_ICON,
-  FOLDER_ICON_NAMES,
-  type FolderIconName,
   type SerializedFolder,
   type SerializedIncomingNote,
   type SerializedNote,
 } from "./notes-shared";
+import {
+  WIDE_KEY,
+  buildFolderMenuEntries,
+  buildNoteMenuEntries,
+  downloadPdf,
+  fold,
+  getViewTitle,
+  readExpanded,
+  saveExpanded,
+  toArchive,
+  today,
+  type ConfirmState,
+  type FolderDialogState,
+  type Kind,
+  type MergeAskState,
+  type MovePickerState,
+  type ReviewState,
+  type Sort,
+} from "./workspace/notes-workspace-utils";
+import { NotesWorkspaceHeader } from "./workspace/notes-workspace-header";
+import { NotesListColumn } from "./workspace/notes-list-column";
+import { NotesPaneColumn } from "./workspace/notes-pane-column";
+import { NotesDialogsHost } from "./workspace/notes-dialogs-host";
 import "@/components/notes/rich-note.css";
 import "./workspace.css";
-
-type Sort = "updated" | "created" | "title";
-type Kind = "any" | "lesson" | "free";
-
-const SORTS: readonly Sort[] = ["updated", "created", "title"];
-const KINDS: readonly Kind[] = ["any", "lesson", "free"];
-const CATEGORIES: readonly ("ALL" | Category)[] = ["ALL", "CYBERSEC", "DEV", "NETWORK"];
-
-/** The member of `options` equal to `value`, or `fallback`. */
-function pick<T extends string>(options: readonly T[], value: string, fallback: T): T {
-  return options.find((o) => o === value) ?? fallback;
-}
-
-const EXPANDED_KEY = "notes.expanded-folders";
-const WIDE_KEY = "notes.wide";
-
-function readExpanded(): Set<string> {
-  try {
-    const raw = window.localStorage.getItem(EXPANDED_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return new Set(
-      Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [],
-    );
-  } catch {
-    return new Set();
-  }
-}
-
-function saveExpanded(set: ReadonlySet<string>): void {
-  try {
-    window.localStorage.setItem(EXPANDED_KEY, JSON.stringify([...set]));
-  } catch {
-    // Storage blocked: folding is only remembered for the visit.
-  }
-}
-
-const fold = (s: string): string => normalizeNoteTitle(s);
-
-function toArchive(n: SerializedNote): ArchiveNote {
-  return {
-    id: n.id,
-    title: n.title,
-    content: n.content,
-    folderId: n.folderId,
-    lessonTitle: n.lessonTitle,
-    lessonSlug: n.lessonSlug,
-    pathTitle: n.pathTitle,
-    categoryLabel: n.lessonCategory ? CATEGORY_META[n.lessonCategory].short : null,
-    createdAt: n.createdAt,
-    updatedAt: n.updatedAt,
-  };
-}
-
-const today = (): string => new Date().toISOString().slice(0, 10);
-
-/** Fetch a PDF from the export route and save it, with a toast while it renders. */
-async function downloadPdf(query: string, name: string): Promise<void> {
-  const id = toast.loading("Préparation du PDF…");
-  try {
-    const res = await fetch(`/api/notes/pdf?${query}`, { credentials: "same-origin" });
-    if (!res.ok) {
-      let message = "Export PDF impossible.";
-      try {
-        const body: unknown = await res.json();
-        if (
-          typeof body === "object" &&
-          body !== null &&
-          "error" in body &&
-          typeof body.error === "string"
-        ) {
-          message = body.error;
-        }
-      } catch {
-        // Not JSON: keep the generic message.
-      }
-      toast.error(message, { id });
-      return;
-    }
-    downloadBytes(await res.blob(), `${safeFileName(name, "notes")}.pdf`, "application/pdf");
-    toast.success("PDF prêt.", { id });
-  } catch {
-    toast.error("Export PDF impossible. Vérifie ta connexion.", { id });
-  }
-}
 
 interface Props {
   notes: SerializedNote[];
@@ -259,29 +165,14 @@ export function NotesWorkspace({
   }, [wide, toggleWide]);
 
   // Dialogs.
-  const [folderDialog, setFolderDialog] = useState<
-    | { mode: "create"; draft: FolderDraft }
-    | { mode: "edit"; folderId: string; draft: FolderDraft }
-    | null
-  >(null);
-  const [movePicker, setMovePicker] = useState<
-    | { kind: "notes"; ids: string[]; current: string | null }
-    | { kind: "folder"; id: string; current: string | null }
-    | null
-  >(null);
+  const [folderDialog, setFolderDialog] = useState<FolderDialogState>(null);
+  const [movePicker, setMovePicker] = useState<MovePickerState>(null);
   const [lessonPicker, setLessonPicker] = useState<SerializedNote | null>(null);
-  const [mergeAsk, setMergeAsk] = useState<{ note: SerializedNote; lesson: LessonChoice } | null>(
-    null,
-  );
+  const [mergeAsk, setMergeAsk] = useState<MergeAskState | null>(null);
   const [folderDelete, setFolderDelete] = useState<SerializedFolder | null>(null);
-  const [confirm, setConfirm] = useState<{
-    title: string;
-    body: React.ReactNode;
-    label: string;
-    run: () => void;
-  } | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [importOpen, setImportOpen] = useState(false);
-  const [review, setReview] = useState<{ label: string; noteIds?: string[] } | null>(null);
+  const [review, setReview] = useState<ReviewState | null>(null);
   const [sharing, setSharing] = useState<SerializedNote | null>(null);
   const [reading, setReading] = useState<SerializedIncomingNote | null>(null);
   const [exportMenu, setExportMenu] = useState(false);
@@ -341,7 +232,6 @@ export function NotesWorkspace({
     return live.filter((n) => n.id !== selected.id && (linksOf.get(n.id) ?? []).includes(key));
   }, [selected, live, linksOf]);
 
-  // ── The list of the current view ─────────────────────────────────────────
   const visible = useMemo(() => {
     let list: SerializedNote[];
     switch (view.kind) {
@@ -387,7 +277,6 @@ export function NotesWorkspace({
   const currentFolder =
     view.kind === "folder" ? (folders.find((f) => f.id === view.id) ?? null) : null;
 
-  // ── Helpers to patch the local copy ──────────────────────────────────────
   const patchNote = useCallback((id: string, patch: Partial<SerializedNote>) => {
     setNotes((list) => list.map((n) => (n.id === id ? { ...n, ...patch } : n)));
   }, []);
@@ -406,7 +295,6 @@ export function NotesWorkspace({
     [notes, view.kind, focusGrid],
   );
 
-  // ── Notes ─────────────────────────────────────────────────────────────────
   const createNote = async (title = "Nouvelle note", folderId?: string | null): Promise<void> => {
     const target = folderId !== undefined ? folderId : currentFolder ? currentFolder.id : null;
     const res = await createNoteAction({ title, folderId: target });
@@ -639,7 +527,6 @@ export function NotesWorkspace({
     );
   };
 
-  // ── Folders ──────────────────────────────────────────────────────────────
   const submitFolder = (draft: FolderDraft): void => {
     if (!folderDialog) return;
     if (folderDialog.mode === "create") {
@@ -775,7 +662,6 @@ export function NotesWorkspace({
     });
   };
 
-  // ── Selection ────────────────────────────────────────────────────────────
   const check = (id: string, mode: "toggle" | "range"): void => {
     setChecked((set) => {
       const next = new Set(set);
@@ -798,107 +684,25 @@ export function NotesWorkspace({
     setChecked(new Set());
   }, [view]);
 
-  // ── Menus ────────────────────────────────────────────────────────────────
   const noteMenu = (
     point: { x: number; y: number },
     anchor: HTMLElement,
     note: SerializedNote,
   ): void => {
-    const entries: MenuEntry[] = note.deletedAt
-      ? [
-          {
-            kind: "item",
-            id: "restore",
-            label: "Restaurer",
-            onSelect: () => void restoreNotes([note.id]),
-          },
-          { kind: "separator", id: "s1" },
-          {
-            kind: "item",
-            id: "purge",
-            label: "Supprimer définitivement",
-            danger: true,
-            onSelect: () => {
-              purgeNotes([note.id]);
-            },
-          },
-        ]
-      : [
-          {
-            kind: "item",
-            id: "open",
-            label: "Ouvrir",
-            onSelect: () => {
-              openNote(note.id);
-            },
-          },
-          {
-            kind: "item",
-            id: "pin",
-            label: note.pinned ? "Désépingler" : "Épingler",
-            onSelect: () => {
-              togglePin(note);
-            },
-          },
-          {
-            kind: "item",
-            id: "move",
-            label: "Déplacer vers…",
-            onSelect: () => {
-              setMovePicker({ kind: "notes", ids: [note.id], current: note.folderId });
-            },
-          },
-          note.lessonId
-            ? {
-                kind: "item",
-                id: "detach",
-                label: "Détacher de la leçon",
-                onSelect: () => {
-                  detach(note);
-                },
-              }
-            : {
-                kind: "item",
-                id: "attach",
-                label: "Rattacher à une leçon…",
-                onSelect: () => {
-                  setLessonPicker(note);
-                },
-              },
-          { kind: "separator", id: "s1" },
-          {
-            kind: "item",
-            id: "md",
-            label: "Exporter en .md",
-            onSelect: () => {
-              exportNote(note, "md");
-            },
-          },
-          {
-            kind: "item",
-            id: "pdf",
-            label: "Exporter en PDF",
-            onSelect: () => {
-              exportNote(note, "pdf");
-            },
-          },
-          {
-            kind: "item",
-            id: "share",
-            label: "Partager…",
-            onSelect: () => {
-              setSharing(note);
-            },
-          },
-          { kind: "separator", id: "s2" },
-          {
-            kind: "item",
-            id: "trash",
-            label: "Mettre à la corbeille",
-            danger: true,
-            onSelect: () => void trashNotes([note.id]),
-          },
-        ];
+    const entries = buildNoteMenuEntries(note, {
+      restoreNotes,
+      purgeNotes,
+      openNote,
+      togglePin,
+      onMove: (n) => {
+        setMovePicker({ kind: "notes", ids: [n.id], current: n.folderId });
+      },
+      detach,
+      onAttach: setLessonPicker,
+      exportNote,
+      onShare: setSharing,
+      trashNotes,
+    });
     openMenu({ x: point.x, y: point.y, label: note.title, entries, returnFocus: anchor });
   };
 
@@ -909,100 +713,19 @@ export function NotesWorkspace({
   ): void => {
     const scope = new Set([folder.id, ...folderDescendants(parents, folder.id)]);
     const inside = live.filter((n) => n.folderId !== null && scope.has(n.folderId));
-    const entries: MenuEntry[] = [
-      {
-        kind: "item",
-        id: "new-note",
-        label: "Nouvelle note ici",
-        onSelect: () => void createNote("Nouvelle note", folder.id),
-      },
-      {
-        kind: "item",
-        id: "new-sub",
-        label: "Nouveau sous-dossier",
-        onSelect: () => {
-          setFolderDialog({
-            mode: "create",
-            draft: { ...EMPTY_FOLDER_DRAFT, parentId: folder.id },
-          });
-        },
-      },
-      { kind: "separator", id: "s1" },
-      {
-        kind: "item",
-        id: "rename",
-        label: "Renommer",
-        onSelect: () => {
-          setRenamingFolder(folder.id);
-        },
-      },
-      {
-        kind: "item",
-        id: "edit",
-        label: "Couleur et icône…",
-        onSelect: () => {
-          setFolderDialog({
-            mode: "edit",
-            folderId: folder.id,
-            draft: {
-              name: folder.name,
-              color: folder.color,
-              icon: (FOLDER_ICON_NAMES as readonly string[]).includes(folder.icon ?? "")
-                ? (folder.icon as FolderIconName) // checked against FOLDER_ICON_NAMES above
-                : FOLDER_DEFAULT_ICON,
-              parentId: folder.parentId,
-            },
-          });
-        },
-      },
-      {
-        kind: "item",
-        id: "move",
-        label: "Déplacer vers…",
-        onSelect: () => {
-          setMovePicker({ kind: "folder", id: folder.id, current: parents.get(folder.id) ?? null });
-        },
-      },
-      { kind: "separator", id: "s2" },
-      {
-        kind: "item",
-        id: "review",
-        label: "Réviser les cartes du dossier",
-        disabled: inside.length === 0,
-        onSelect: () => {
-          setReview({ label: folder.name, noteIds: inside.map((n) => n.id) });
-        },
-      },
-      {
-        kind: "item",
-        id: "zip",
-        label: "Exporter le dossier (.zip)",
-        onSelect: () => {
-          exportZip(folder.id, live, folder.name);
-        },
-      },
-      {
-        kind: "item",
-        id: "pdf",
-        label: "Exporter le dossier (PDF)",
-        disabled: inside.length === 0,
-        onSelect: () => void downloadPdf(`folder=${encodeURIComponent(folder.id)}`, folder.name),
-      },
-      { kind: "separator", id: "s3" },
-      {
-        kind: "item",
-        id: "delete",
-        label: "Supprimer le dossier…",
-        danger: true,
-        onSelect: () => {
-          setFolderDelete(folder);
-        },
-      },
-    ];
+    const entries = buildFolderMenuEntries(folder, inside, parents.get(folder.id) ?? null, {
+      createNote,
+      setFolderDialog,
+      setRenamingFolder,
+      setMovePicker,
+      setReview,
+      exportZip,
+      live,
+      setFolderDelete,
+    });
     openMenu({ x: point.x, y: point.y, label: folder.name, entries, returnFocus: anchor });
   };
 
-  // ── Links between notes ──────────────────────────────────────────────────
   const resolveLink = useCallback(
     (target: string): string | null => {
       const n = byTitle.get(fold(target));
@@ -1026,169 +749,31 @@ export function NotesWorkspace({
     [selected?.folderId],
   );
 
-  // ── Rendering ────────────────────────────────────────────────────────────
-  const viewTitle =
-    view.kind === "folder"
-      ? (currentFolder?.name ?? "Dossier")
-      : {
-          all: "Toutes les notes",
-          pinned: "Épinglées",
-          free: "Notes libres",
-          unfiled: "Sans dossier",
-          received: "Reçues",
-          trash: "Corbeille",
-        }[view.kind];
-
+  const viewTitle = getViewTitle(view, currentFolder);
   const showPane = !narrow || selected !== null;
   const showList = !narrow || selected === null;
-  const checkedIds = [...checked];
-
-  const listEmpty =
-    view.kind === "trash" ? (
-      <p>
-        La corbeille est vide. Une note supprimée y reste {NOTE_TRASH_DAYS} jours avant d&apos;être
-        effacée.
-      </p>
-    ) : query || category !== "ALL" || kind !== "any" ? (
-      <p>Aucune note ne correspond à ta recherche.</p>
-    ) : (
-      <div>
-        <p>
-          {view.kind === "folder"
-            ? "Ce dossier est vide. Glisse des notes dessus, ou crées-en une ici."
-            : "Aucune note ici pour l'instant."}
-        </p>
-        <Btn variant="primary" onClick={() => void createNote()}>
-          + Nouvelle note
-        </Btn>
-      </div>
-    );
 
   return (
     <div
       className="page-container learning-catalogue learning-workspace notes-workspace nw"
       data-wide={wide && selected?.deletedAt === null ? "true" : undefined}
     >
-      <header className="catalogue-masthead">
-        <div className="catalogue-masthead__title">
-          <p className="catalogue-masthead__eyebrow">Conserver / Ton savoir, avec tes mots</p>
-          <h1>
-            Bloc-notes<span>.</span>
-          </h1>
-          <p>Tes notes, libres ou liées aux leçons, rangées à ta façon.</p>
-        </div>
-        <div className="nw-head__actions">
-          <Btn variant="primary" onClick={() => void createNote()}>
-            + Nouvelle note
-          </Btn>
-          <Btn
-            onClick={() => {
-              setFolderDialog({
-                mode: "create",
-                draft: { ...EMPTY_FOLDER_DRAFT, parentId: currentFolder?.id ?? null },
-              });
-            }}
-          >
-            Nouveau dossier
-          </Btn>
-          <Btn
-            onClick={() => {
-              setImportOpen(true);
-            }}
-          >
-            Importer
-          </Btn>
-          <div className="nw-menu">
-            <Btn
-              aria-haspopup="menu"
-              aria-expanded={exportMenu}
-              onClick={() => {
-                setExportMenu((o) => !o);
-              }}
-            >
-              Exporter ▾
-            </Btn>
-            {exportMenu ? (
-              <div
-                className="nw-menu__pop"
-                role="menu"
-                onMouseLeave={() => {
-                  setExportMenu(false);
-                }}
-              >
-                {currentFolder ? (
-                  <>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setExportMenu(false);
-                        exportZip(currentFolder.id, live, currentFolder.name);
-                      }}
-                    >
-                      « {currentFolder.name} » en .zip
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setExportMenu(false);
-                        void downloadPdf(
-                          `folder=${encodeURIComponent(currentFolder.id)}`,
-                          currentFolder.name,
-                        );
-                      }}
-                    >
-                      « {currentFolder.name} » en PDF
-                    </button>
-                  </>
-                ) : null}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setExportMenu(false);
-                    exportZip(null, live, ALL_NOTES_ROOT);
-                  }}
-                >
-                  Toutes les notes en .zip
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setExportMenu(false);
-                    void downloadPdf("scope=all", "Toutes mes notes");
-                  }}
-                >
-                  Toutes les notes en PDF
-                </button>
-              </div>
-            ) : null}
-          </div>
-          <Btn
-            variant={cardCounts.due > 0 ? "primary" : "ghost"}
-            className={`nw-btn nw-btn--${cardCounts.due > 0 ? "primary" : "ghost"} nw-review-btn`}
-            onClick={() => {
-              setReview({ label: "toutes tes notes" });
-            }}
-          >
-            Réviser mes cartes{cardCounts.due > 0 ? ` (${String(cardCounts.due)})` : ""}
-          </Btn>
-        </div>
-      </header>
-      <div className="catalogue-ledger">
-        <span>
-          <b>{live.length}</b> note{live.length > 1 ? "s" : ""}
-        </span>
-        <span>
-          <b>{folders.length}</b> dossier{folders.length > 1 ? "s" : ""}
-        </span>
-        <span>
-          <b>{cardCounts.total}</b> carte{cardCounts.total > 1 ? "s" : ""}
-        </span>
-        <span className="catalogue-ledger__total">Ton carnet personnel</span>
-      </div>
+      <NotesWorkspaceHeader
+        liveCount={live.length}
+        folderCount={folders.length}
+        cardCounts={cardCounts}
+        currentFolder={currentFolder}
+        live={live}
+        exportMenu={exportMenu}
+        setExportMenu={setExportMenu}
+        onCreateNote={() => void createNote()}
+        onOpenFolderDialog={setFolderDialog}
+        onOpenImport={() => {
+          setImportOpen(true);
+        }}
+        onExportZip={exportZip}
+        onStartReview={setReview}
+      />
 
       <div className="nw-grid" ref={gridRef} data-narrow={narrow ? "true" : undefined}>
         {narrow ? (
@@ -1230,480 +815,123 @@ export function NotesWorkspace({
         </aside>
 
         {showList ? (
-          <section className="nw-col nw-col--list" aria-label={viewTitle}>
-            <div className="nw-list__head">
-              <h2>{viewTitle}</h2>
-              {view.kind === "trash" && trash.length > 0 ? (
-                <Btn
-                  variant="quiet"
-                  className="nw-btn nw-btn--quiet nw-btn--danger-text"
-                  onClick={emptyTrash}
-                >
-                  Vider
-                </Btn>
-              ) : null}
-            </div>
-            {view.kind !== "received" ? (
-              <div className="nw-filters">
-                <input
-                  ref={searchRef}
-                  type="search"
-                  className="nw-search"
-                  placeholder="Chercher dans mes notes… ( / )"
-                  aria-label="Chercher dans mes notes"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                  }}
-                />
-                <div className="nw-filters__row">
-                  <select
-                    aria-label="Catégorie"
-                    value={category}
-                    onChange={(e) => {
-                      setCategory(pick(CATEGORIES, e.target.value, "ALL"));
-                    }}
-                  >
-                    <option value="ALL">Toutes catégories</option>
-                    <option value="CYBERSEC">Cybersec</option>
-                    <option value="DEV">Dev</option>
-                    <option value="NETWORK">Réseau</option>
-                  </select>
-                  <select
-                    aria-label="Type de note"
-                    value={kind}
-                    onChange={(e) => {
-                      setKind(pick(KINDS, e.target.value, "any"));
-                    }}
-                  >
-                    <option value="any">Toutes</option>
-                    <option value="lesson">Liées à une leçon</option>
-                    <option value="free">Libres</option>
-                  </select>
-                  <select
-                    aria-label="Trier"
-                    value={sort}
-                    onChange={(e) => {
-                      setSort(pick(SORTS, e.target.value, "updated"));
-                    }}
-                  >
-                    <option value="updated">Modifiées récemment</option>
-                    <option value="created">Créées récemment</option>
-                    <option value="title">Titre (A→Z)</option>
-                  </select>
-                </div>
-              </div>
-            ) : null}
-
-            {checked.size > 0 ? (
-              <div className="nw-bulk" role="toolbar" aria-label="Notes sélectionnées">
-                <span>
-                  {checked.size} sélectionnée{checked.size > 1 ? "s" : ""}
-                </span>
-                {view.kind === "trash" ? (
-                  <>
-                    <Btn variant="quiet" onClick={() => void restoreNotes(checkedIds)}>
-                      Restaurer
-                    </Btn>
-                    <Btn
-                      variant="quiet"
-                      className="nw-btn nw-btn--quiet nw-btn--danger-text"
-                      onClick={() => {
-                        purgeNotes(checkedIds);
-                      }}
-                    >
-                      Supprimer
-                    </Btn>
-                  </>
-                ) : (
-                  <>
-                    <Btn
-                      variant="quiet"
-                      onClick={() => {
-                        setMovePicker({ kind: "notes", ids: checkedIds, current: null });
-                      }}
-                    >
-                      Déplacer
-                    </Btn>
-                    <Btn
-                      variant="quiet"
-                      onClick={() => {
-                        exportZip(
-                          null,
-                          live.filter((n) => checked.has(n.id)),
-                          "Sélection",
-                        );
-                      }}
-                    >
-                      .zip
-                    </Btn>
-                    <Btn
-                      variant="quiet"
-                      className="nw-btn nw-btn--quiet nw-btn--danger-text"
-                      onClick={() => void trashNotes(checkedIds)}
-                    >
-                      Corbeille
-                    </Btn>
-                  </>
-                )}
-                <Btn
-                  variant="quiet"
-                  onClick={() => {
-                    setChecked(new Set());
-                  }}
-                  aria-label="Tout désélectionner"
-                >
-                  ×
-                </Btn>
-              </div>
-            ) : visible.length > 1 && view.kind !== "received" ? (
-              <button
-                type="button"
-                className="nw-select-all"
-                onClick={() => {
-                  setChecked(new Set(visible.map((n) => n.id)));
-                }}
-              >
-                Tout sélectionner
-              </button>
-            ) : null}
-
-            {view.kind === "received" ? (
-              incoming.length === 0 ? (
-                <div className="nw-list__empty">
-                  <p>Personne ne t&apos;a encore partagé de note.</p>
-                </div>
-              ) : (
-                <ul className="nw-list" aria-label="Notes reçues">
-                  {incoming.map((n) => (
-                    <li key={n.id} className="nw-row">
-                      <button
-                        type="button"
-                        className="nw-row__open"
-                        onClick={() => {
-                          setReading(n);
-                        }}
-                      >
-                        <span className="nw-row__top">
-                          <span className="nw-row__title">{n.title}</span>
-                        </span>
-                        <span className="nw-row__meta">
-                          <span className="nw-accent">de {n.authorName}</span>
-                          {n.lessonTitle ? (
-                            <span className="nw-row__path">{n.lessonTitle}</span>
-                          ) : null}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )
-            ) : (
-              <NoteList
-                notes={visible}
-                folders={folders}
-                selectedId={selectedId}
-                checked={checked}
-                now={now}
-                trash={view.kind === "trash"}
-                trashDays={NOTE_TRASH_DAYS}
-                onOpen={openNote}
-                onCheck={check}
-                onMenu={noteMenu}
-                empty={listEmpty}
-              />
-            )}
-          </section>
+          <NotesListColumn
+            view={view}
+            viewTitle={viewTitle}
+            trashCount={trash.length}
+            searchRef={searchRef}
+            query={query}
+            setQuery={setQuery}
+            category={category}
+            setCategory={setCategory}
+            kind={kind}
+            setKind={setKind}
+            sort={sort}
+            setSort={setSort}
+            checked={checked}
+            setChecked={setChecked}
+            visible={visible}
+            live={live}
+            folders={folders}
+            incoming={incoming}
+            selectedId={selectedId}
+            now={now}
+            onEmptyTrash={emptyTrash}
+            onRestoreNotes={restoreNotes}
+            onPurgeNotes={purgeNotes}
+            onMovePicker={setMovePicker}
+            onExportZip={exportZip}
+            onTrashNotes={trashNotes}
+            onOpenNote={openNote}
+            onCheck={check}
+            onNoteMenu={noteMenu}
+            onCreateNote={() => void createNote()}
+            onReadIncoming={setReading}
+          />
         ) : null}
 
         {showPane ? (
-          <section className="nw-col nw-col--pane">
-            {selected?.deletedAt === null ? (
-              <NotePane
-                key={selected.id}
-                note={selected}
-                folders={folders}
-                linkTargets={linkTargets}
-                backlinks={backlinks}
-                resolveLink={resolveLink}
-                onOpenLink={openLink}
-                onCreateLink={createLinked}
-                onOpenNote={openNote}
-                onSaved={(id, patch) => {
-                  patchNote(id, patch);
-                }}
-                onRename={renameNote}
-                onPin={togglePin}
-                onMove={(note) => {
-                  setMovePicker({ kind: "notes", ids: [note.id], current: note.folderId });
-                }}
-                onAttach={setLessonPicker}
-                onDetach={detach}
-                onTrash={(note) => void trashNotes([note.id])}
-                onShare={setSharing}
-                onExport={exportNote}
-                onCardsChanged={refreshCards}
-                onBack={
-                  narrow
-                    ? () => {
-                        setSelectedId(null);
-                      }
-                    : undefined
-                }
-                wide={wide}
-                onToggleWide={
-                  narrow
-                    ? undefined
-                    : () => {
-                        toggleWide(!wide);
-                      }
-                }
-              />
-            ) : selected?.deletedAt ? (
-              <article className="nw-pane nw-pane--trash">
-                {narrow ? (
-                  <button
-                    type="button"
-                    className="nw-pane__back"
-                    onClick={() => {
-                      setSelectedId(null);
-                    }}
-                  >
-                    ← Corbeille
-                  </button>
-                ) : null}
-                <p className="nw-kicker">Dans la corbeille</p>
-                <h2 className="nw-pane__title nw-pane__title--static">{selected.title}</h2>
-                <div className="nw-pane__actions">
-                  <Btn variant="primary" onClick={() => void restoreNotes([selected.id])}>
-                    Restaurer
-                  </Btn>
-                  <Btn
-                    variant="danger"
-                    onClick={() => {
-                      purgeNotes([selected.id]);
-                    }}
-                  >
-                    Supprimer définitivement
-                  </Btn>
-                </div>
-                <div className="nw-pane__readonly">
-                  {/* Read only: a note in the trash is restored before it is edited. */}
-                  <RichNote markdown={selected.content} />
-                </div>
-              </article>
-            ) : (
-              <div className="nw-pane nw-pane--empty">
-                <p className="nw-kicker">Bloc-notes</p>
-                <h2>Ouvre une note, ou commence-en une.</h2>
-                <ul className="nw-tips">
-                  <li>
-                    <code>[[Titre]]</code> relie deux notes ; la note citée liste celles qui mènent
-                    à elle.
-                  </li>
-                  <li>
-                    <code>question :: réponse</code> devient une carte de révision.
-                  </li>
-                  <li>
-                    <code>[texte]{"{rouge}"}</code> colore, <code>==texte==</code> surligne,{" "}
-                    <code>&gt; [!astuce]</code> encadre.
-                  </li>
-                  <li>
-                    Glisse une note sur un dossier pour la ranger ; clic droit pour tout le reste.
-                  </li>
-                </ul>
-                <Btn variant="primary" onClick={() => void createNote()}>
-                  + Nouvelle note
-                </Btn>
-              </div>
-            )}
-          </section>
+          <NotesPaneColumn
+            selected={selected}
+            folders={folders}
+            linkTargets={linkTargets}
+            backlinks={backlinks}
+            narrow={narrow}
+            wide={wide}
+            resolveLink={resolveLink}
+            onOpenLink={openLink}
+            onCreateLink={createLinked}
+            onOpenNote={openNote}
+            onSaved={(id, patch) => {
+              patchNote(id, patch);
+            }}
+            onRename={renameNote}
+            onPin={togglePin}
+            onMove={(note) => {
+              setMovePicker({ kind: "notes", ids: [note.id], current: note.folderId });
+            }}
+            onAttach={setLessonPicker}
+            onDetach={detach}
+            onTrash={(note) => void trashNotes([note.id])}
+            onShare={setSharing}
+            onExport={exportNote}
+            onCardsChanged={refreshCards}
+            onCloseSelected={() => {
+              setSelectedId(null);
+            }}
+            onToggleWide={() => {
+              toggleWide(!wide);
+            }}
+            onRestoreSelected={(id) => void restoreNotes([id])}
+            onPurgeSelected={(id) => {
+              purgeNotes([id]);
+            }}
+            onCreateNote={() => void createNote()}
+          />
         ) : null}
       </div>
 
       {menu ? <ContextMenu menu={menu} onClose={closeMenu} /> : null}
 
-      <FolderDialog
-        open={folderDialog !== null}
-        mode={folderDialog?.mode ?? "create"}
-        initial={folderDialog?.draft ?? EMPTY_FOLDER_DRAFT}
+      <NotesDialogsHost
         folders={folders}
-        onSubmit={submitFolder}
-        onClose={() => {
-          setFolderDialog(null);
-        }}
-      />
-      <FolderPickerDialog
-        open={movePicker !== null}
-        title={movePicker?.kind === "folder" ? "Déplacer le dossier vers…" : "Déplacer vers…"}
-        folders={folders}
-        movingFolderId={movePicker?.kind === "folder" ? movePicker.id : null}
-        current={movePicker?.current ?? null}
-        onPick={(target) => {
-          if (!movePicker) return;
-          if (movePicker.kind === "folder") moveFolder(movePicker.id, target);
-          else void moveNotes(movePicker.ids, target);
+        currentFolderId={currentFolder?.id ?? null}
+        folderDialog={folderDialog}
+        setFolderDialog={setFolderDialog}
+        onSubmitFolder={submitFolder}
+        movePicker={movePicker}
+        setMovePicker={setMovePicker}
+        onMoveFolder={moveFolder}
+        onMoveNotes={moveNotes}
+        onClearChecked={() => {
           setChecked(new Set());
         }}
-        onClose={() => {
-          setMovePicker(null);
-        }}
-      />
-      <LessonPickerDialog
-        open={lessonPicker !== null}
-        onPick={(lesson) => {
-          const note = lessonPicker;
-          setLessonPicker(null);
-          if (note) void attach(note, lesson, "attach");
-        }}
-        onClose={() => {
-          setLessonPicker(null);
-        }}
-      />
-      <ConfirmDialog
-        open={mergeAsk !== null}
-        title="Fusionner les deux notes ?"
-        confirmLabel="Fusionner"
-        onConfirm={() => {
-          if (mergeAsk) void attach(mergeAsk.note, mergeAsk.lesson, "merge");
-        }}
-        onClose={() => {
-          setMergeAsk(null);
-        }}
-      >
-        <p>
-          Tu as déjà une note sur « {mergeAsk?.lesson.title} ». Une leçon n&apos;a qu&apos;une note
-          : celle-ci sera ajoutée à la suite de l&apos;autre, puis placée dans la corbeille. Rien
-          n&apos;est perdu.
-        </p>
-      </ConfirmDialog>
-      <ConfirmDialog
-        open={confirm !== null}
-        title={confirm?.title ?? ""}
-        confirmLabel={confirm?.label ?? "Confirmer"}
-        danger
-        onConfirm={() => confirm?.run()}
-        onClose={() => {
-          setConfirm(null);
-        }}
-      >
-        {confirm?.body}
-      </ConfirmDialog>
-      <ModalShell
-        open={folderDelete !== null}
-        onClose={() => {
-          setFolderDelete(null);
-        }}
-        title={`Supprimer « ${folderDelete?.name ?? ""} » ?`}
-        maxWidth={560}
-        className="notes-workspace nw-dialog"
-        actions={
-          folderDelete ? (
-            <>
-              <Btn
-                onClick={() => {
-                  setFolderDelete(null);
-                }}
-              >
-                Annuler
-              </Btn>
-              <Btn
-                variant="danger"
-                onClick={() => {
-                  deleteFolder(folderDelete, "trash");
-                }}
-              >
-                Notes à la corbeille
-              </Btn>
-              <Btn
-                variant="primary"
-                onClick={() => {
-                  deleteFolder(folderDelete, "lift");
-                }}
-              >
-                Garder les notes
-              </Btn>
-            </>
-          ) : undefined
-        }
-      >
-        <div className="nw-dialog__body">
-          <p>
-            <strong>Garder les notes</strong> : ses notes et sous-dossiers remontent d&apos;un
-            niveau.
-          </p>
-          <p>
-            <strong>Notes à la corbeille</strong> : ses notes, sous-dossiers compris, partent dans
-            la corbeille ({NOTE_TRASH_DAYS} jours pour les récupérer) et ses sous-dossiers sont
-            supprimés.
-          </p>
-        </div>
-      </ModalShell>
-      <ImportDialog
-        open={importOpen}
-        folders={folders}
-        defaultFolderId={currentFolder?.id ?? null}
-        onDone={() => {
+        lessonPicker={lessonPicker}
+        setLessonPicker={setLessonPicker}
+        onAttach={attach}
+        mergeAsk={mergeAsk}
+        setMergeAsk={setMergeAsk}
+        confirm={confirm}
+        setConfirm={setConfirm}
+        folderDelete={folderDelete}
+        setFolderDelete={setFolderDelete}
+        onDeleteFolder={deleteFolder}
+        importOpen={importOpen}
+        setImportOpen={setImportOpen}
+        onImportDone={() => {
           router.refresh();
         }}
-        onClose={() => {
-          setImportOpen(false);
+        review={review}
+        setReview={setReview}
+        onRefreshCards={refreshCards}
+        sharing={sharing}
+        setSharing={setSharing}
+        reading={reading}
+        setReading={setReading}
+        onRemoveIncoming={(id) => {
+          setIncoming((list) => list.filter((n) => n.id !== id));
         }}
       />
-      <CardsReviewDialog
-        open={review !== null}
-        scopeLabel={review?.label ?? ""}
-        noteIds={review?.noteIds}
-        onClose={() => {
-          setReview(null);
-          refreshCards();
-        }}
-        onAnswered={() => undefined}
-      />
-      {sharing ? (
-        <ModalShell
-          open
-          onClose={() => {
-            setSharing(null);
-          }}
-          eyebrow="Partager"
-          title={sharing.title}
-          maxWidth={640}
-          className="notes-workspace nw-dialog"
-        >
-          <div className="nw-dialog__body">
-            <ShareDialog
-              noteId={sharing.id}
-              lessonTitle={sharing.title}
-              onClose={() => {
-                setSharing(null);
-              }}
-            />
-          </div>
-        </ModalShell>
-      ) : null}
-      {reading ? (
-        <ReceivedNoteDialog
-          note={reading}
-          onClose={() => {
-            setReading(null);
-          }}
-          onDismiss={async () => {
-            const res = await dismissSharedNoteAction(reading.id);
-            if (res.ok) setIncoming((list) => list.filter((n) => n.id !== reading.id));
-            return res.ok;
-          }}
-          onReport={async (input) => {
-            const res = await reportSharedNoteAction({ noteId: reading.id, ...input });
-            if (res.ok) {
-              setIncoming((list) => list.filter((n) => n.id !== reading.id));
-              toast.success(NOTE_REPORT_SENT);
-              return { ok: true };
-            }
-            return { ok: false, error: res.error };
-          }}
-        />
-      ) : null}
     </div>
   );
 }

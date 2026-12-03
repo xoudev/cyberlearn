@@ -181,8 +181,8 @@ describe("NotificationPanel rows", () => {
 
     expect(link.getAttribute("href")).toBe("/certificates");
     expect(link.hasAttribute("data-router-link")).toBe(true);
-    expect(link.textContent).toContain("🚫");
-    expect(link.textContent).not.toContain("📜");
+    expect(link.querySelector('[data-notif-icon="CERTIFICATE_REVOKED"]')).not.toBeNull();
+    expect(link.querySelector('[data-notif-icon="CERTIFICATE_ISSUED"]')).toBeNull();
   });
 
   it("marks the notice read and closes the panel when it is followed", async () => {

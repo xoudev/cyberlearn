@@ -1,0 +1,730 @@
+/* ─── Syntax highlighting theme (rehype-highlight / highlight.js) ────────── */
+/* Matches the design-system.md code block spec */
+
+.hljs {
+  color: var(--color-text-secondary);
+  background: transparent;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-type,
+.hljs-name,
+.hljs-tag {
+  color: var(--color-info);
+}
+.hljs-string,
+.hljs-variable,
+.hljs-selector-class,
+.hljs-selector-attr,
+.hljs-template-variable {
+  color: var(--color-brand-turquoise);
+}
+.hljs-number,
+.hljs-literal {
+  color: var(--color-warning);
+}
+.hljs-comment,
+.hljs-quote {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+.hljs-title,
+.hljs-function,
+.hljs-built_in,
+.hljs-class .hljs-title {
+  color: #b14dff;
+}
+.hljs-attr,
+.hljs-attribute {
+  color: var(--color-text-secondary);
+}
+.hljs-operator,
+.hljs-punctuation {
+  color: var(--color-text-muted);
+}
+.hljs-meta {
+  color: var(--color-text-disabled);
+}
+.hljs-deletion {
+  color: var(--color-danger);
+}
+.hljs-addition {
+  color: var(--color-brand-turquoise);
+}
+
+/* ─── Prose overrides (lesson content) ───────────────────────────────────── */
+.prose {
+  --tw-prose-body: var(--color-text-secondary);
+  --tw-prose-headings: var(--color-text-primary);
+  --tw-prose-lead: var(--color-text-secondary);
+  --tw-prose-links: var(--cosmetic-accent-hover);
+  --tw-prose-bold: var(--color-text-primary);
+  --tw-prose-counters: var(--color-text-muted);
+  --tw-prose-bullets: var(--color-brand-turquoise);
+  --tw-prose-hr: var(--color-border-subtle);
+  --tw-prose-quotes: var(--color-text-secondary);
+  --tw-prose-quote-borders: var(--color-brand-turquoise);
+  --tw-prose-captions: var(--color-text-muted);
+  --tw-prose-code: var(--color-brand-turquoise);
+  --tw-prose-pre-code: var(--color-text-secondary);
+  --tw-prose-pre-bg: var(--color-bg-elevated);
+  --tw-prose-th-borders: var(--color-border-subtle);
+  --tw-prose-td-borders: var(--color-border-subtle);
+  --tw-prose-invert-body: var(--color-text-secondary);
+  --tw-prose-invert-headings: var(--color-text-primary);
+}
+
+/* A <pre> in a lesson is fenced code, which CodeBlock (lessons/[slug]/
+   _components/code-block.tsx) draws in full, or part of a component, which
+   draws its own. Typography's box (padding, background, rounded corners, its
+   smaller size) would frame either a second time: in a lab, a panel inside the
+   panel. Typography sits in a cascade layer, so a rule here needs no
+   !important to win, and a component's inline style still wins over it. */
+.prose pre {
+  margin: 0;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* Strip the backticks that @tailwindcss/typography puts around every <code>,
+   a component's as well as the prose's. */
+.prose :not(pre) > code::before,
+.prose :not(pre) > code::after {
+  content: none;
+}
+
+/* ─── Lesson content - base typography ──────────────────────────────────── */
+
+/* The lesson's typography is for the prose an author writes, and stops at a
+   component's edge. MDX puts each block of prose (p, ul, h2...) and each
+   component's block (.lesson-block, below) straight under the article
+   (SectionPane and LessonSection add no element), so `article.lesson-content
+   > p` is a paragraph of the lesson and a lab's own <p> is not. These rules used to match every element
+   of the article with !important, which beat the components' inline styles:
+   a lab's 14px line came out at 16px with an 18px margin, its lists grew "›"
+   markers, the quiz question shrank to 16px.
+
+   Callout is the one component whose content is prose. Its body,
+   .lesson-callout__body, takes the inline rules (links, bold, code, lists)
+   and sets its own paragraphs, further down. */
+
+article.lesson-content {
+  max-width: 960px;
+  width: 100%;
+  min-width: 0;
+  margin-inline: auto;
+  counter-reset: h2-counter;
+  padding-bottom: 20px;
+  /* What a component layers inside it stays inside it: the map of PhotoOsint
+     (Leaflet's panes are at 400, its controls at 1000), an editor's widgets.
+     They scroll under the lesson's toolbar and the navbar, not over them. */
+  isolation: isolate;
+}
+
+/* Prose and exercises share their left edge; the prose runs to the lesson's
+   measure (--lesson-measure, on .lesson-page), not to a 720px column in a
+   1600px one. */
+article.lesson-content > :is(p, ul, ol, blockquote, dl) {
+  max-width: min(var(--lesson-measure), 72ch);
+  margin-inline: 0;
+}
+article.lesson-content > :is(h1, h2, h3, h4, h5, h6, table, hr) {
+  max-width: var(--lesson-measure);
+  margin-inline: 0;
+}
+.lesson-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-block: 24px;
+}
+.lesson-table-scroll:focus-visible {
+  outline: 2px solid var(--cosmetic-accent-hover);
+  outline-offset: 2px;
+}
+
+/* ─── A component's block (lesson-mdx-components.ts, lesson-block.ts) ──────
+   Each component of a lesson comes in a block, a size container: inside it a
+   component lays itself out by the width it is given (`@container
+   lesson-block`, `cqi`), not by the screen's, which could mean 1600px of
+   article or half of that with the notes docked. The block sits on the
+   prose's left edge, in its measure or as wide as the article, as the
+   registry says (`width`, @cyberlearn/lib/mdx-components). Centred in the
+   article, a 720px block stood 120px to the right of the paragraph above it.
+
+   A container is its own formatting context: a component's margins no longer
+   met the paragraphs' around it but added up to them, 18px under a paragraph
+   and 24px over a Callout making 42px. So the block spaces itself among the
+   prose, its margins collapsing with the paragraphs' as the component's used
+   to, and the component's own top and bottom margins are set aside. They are
+   inline styles, which only !important reaches; nothing else of the
+   component is touched. */
+.lesson-block {
+  container: lesson-block / inline-size;
+  min-width: 0;
+  margin-block: 28px;
+  margin-inline: 0;
+}
+.lesson-block > * {
+  margin-block: 0 !important;
+}
+.lesson-block[data-width="prose"] {
+  max-width: var(--lesson-measure);
+}
+.lesson-block[data-width="wide"] {
+  max-width: none;
+}
+.lesson-block:is([data-component="Callout"], [data-component="ExternalLink"]) {
+  margin-block: 24px;
+}
+/* Links one after another ("pour aller plus loin") read as one list. */
+.lesson-block[data-component="ExternalLink"]:has(+ .lesson-block[data-component="ExternalLink"]) {
+  margin-bottom: 8px;
+}
+.lesson-block[data-component="ExternalLink"] + .lesson-block[data-component="ExternalLink"] {
+  margin-top: 8px;
+}
+/* A question opens with room above it, as it did, and the section goes on
+   right under it. */
+.lesson-block:is([data-component="Quiz"], [data-component="QuizGroup"]) {
+  margin-block: 56px 0;
+}
+
+/* What a screen measures grows with its block: a 380px terminal was a
+   letterbox in a 1150px block, and an editor showed ten lines of code in a box
+   five times as wide. Never shorter than it was, so a phone keeps what it
+   had. Outside a lesson (a challenge's machine) a screen keeps its fixed
+   height. An author's `height` prop, written inline, wins in both. */
+.linux-terminal__screen {
+  height: 380px;
+}
+.sim-terminal__screen {
+  height: 320px;
+}
+.code-playground__editor {
+  height: 220px;
+}
+.python-challenge__editor {
+  height: 240px;
+}
+.php-lab__preview {
+  height: 220px;
+}
+.lesson-block .linux-terminal__screen {
+  height: clamp(380px, 42cqi, 560px);
+}
+.lesson-block .sim-terminal__screen {
+  height: clamp(320px, 36cqi, 480px);
+}
+.lesson-block .code-playground__editor {
+  height: clamp(220px, 30cqi, 420px);
+}
+.lesson-block .python-challenge__editor {
+  height: clamp(240px, 32cqi, 440px);
+}
+.lesson-block .php-lab__preview {
+  height: clamp(220px, 32cqi, 400px);
+}
+
+article.lesson-content > p {
+  font-size: 17px;
+  line-height: 1.75;
+  color: var(--color-text-secondary);
+  margin-top: 0;
+  margin-bottom: 20px;
+}
+article.lesson-content > :is(ul, ol, dl) {
+  font-size: 17px;
+  line-height: 1.75;
+}
+
+:is(article.lesson-content, .lesson-callout__body)
+  > :is(p, ul, ol, blockquote, table, h1, h2, h3, h4)
+  a {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--cosmetic-accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition:
+    color 150ms ease,
+    text-decoration-thickness 150ms ease;
+}
+:is(article.lesson-content, .lesson-callout__body)
+  > :is(p, ul, ol, blockquote, table, h1, h2, h3, h4)
+  a:hover {
+  color: var(--cosmetic-accent-hover);
+  text-decoration-thickness: 2px;
+}
+
+/* Inline code. Not a fenced block's: that one is CodeBlock's, in a <pre>. */
+:is(article.lesson-content, .lesson-callout__body) > :is(p, h1, h2, h3, h4) > code,
+:is(article.lesson-content, .lesson-callout__body)
+  > :is(p, ul, ol, blockquote, table, h1, h2, h3, h4)
+  :not(pre)
+  > code {
+  background: #191c22;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 0;
+  padding: 1px 6px;
+  color: var(--cosmetic-accent-hover);
+  font-size: 0.82em;
+  font-family: var(--font-mono), "Courier New", monospace;
+}
+
+/* Glossary words (rehypeGlossary, @cyberlearn/lib/glossary): dotted, so they
+   do not read as links, with the definition shown on hover and on focus. A tap
+   focuses the word, which shows it too. Showing is this sheet's alone; a small
+   script (glossary-tip-fit.tsx) only moves a definition sideways, with
+   --glossary-shift, when it would be cut at the edge of the page: it starts at
+   its word and spreads to the right, and <main> clips what leaves it. */
+.glossary-term {
+  position: relative;
+  text-decoration: underline dotted var(--cosmetic-accent);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.glossary-term:focus-visible {
+  outline: 1px solid var(--cosmetic-accent, var(--color-brand-turquoise));
+  outline-offset: 2px;
+}
+.glossary-tip {
+  display: none;
+  position: absolute;
+  z-index: 30;
+  left: var(--glossary-shift, 0px);
+  top: calc(100% + 6px);
+  width: max-content;
+  max-width: min(320px, 80vw);
+  padding: 10px 12px;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-left: 3px solid var(--cosmetic-accent, var(--color-brand-turquoise));
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+}
+.glossary-tip strong {
+  color: var(--color-text-primary);
+  margin-right: 4px;
+}
+.glossary-term:hover > .glossary-tip,
+.glossary-term:focus > .glossary-tip,
+.glossary-term:focus-within > .glossary-tip {
+  display: block;
+}
+
+/* FindTheFlaw (lessons/[slug]/_components/find-the-flaw.tsx): each line is a
+   button; the inline styles carry the state, these the pointer and the keyboard. */
+.find-the-flaw__line:not(:disabled):hover {
+  color: var(--color-text-primary) !important;
+}
+.find-the-flaw__line:focus-visible {
+  outline: 1px solid var(--cosmetic-accent, var(--color-brand-turquoise));
+  outline-offset: -1px;
+}
+
+/* PhishingEmail (lessons/[slug]/_components/phishing-email.tsx): each part of
+   the message is a button; same treatment as the lines of FindTheFlaw. */
+.phishing-email__part:not(:disabled):hover {
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+.phishing-email__part:focus-visible {
+  outline: 1px solid var(--cosmetic-accent, var(--color-brand-turquoise));
+  outline-offset: -1px;
+}
+
+/* Lists - square bullets and numbered counters in the accent: the lesson's
+   lists and the lists nested in them, not a component's. */
+:is(article.lesson-content, .lesson-callout__body) > ul,
+:is(article.lesson-content, .lesson-callout__body) > :is(ul, ol, blockquote) ul {
+  padding-left: 1.5em;
+}
+:is(article.lesson-content, .lesson-callout__body) > :is(ul, ol, blockquote) li {
+  color: var(--color-text-secondary);
+}
+:is(article.lesson-content, .lesson-callout__body) > ul > li,
+:is(article.lesson-content, .lesson-callout__body) > :is(ul, ol, blockquote) ul > li {
+  padding-left: 0.25em;
+}
+:is(article.lesson-content, .lesson-callout__body) > ul > li::marker,
+:is(article.lesson-content, .lesson-callout__body) > :is(ul, ol, blockquote) ul > li::marker {
+  content: "\25A0  ";
+  color: var(--cosmetic-accent);
+  font-size: 0.55em;
+}
+:is(article.lesson-content, .lesson-callout__body) > ol > li::marker,
+:is(article.lesson-content, .lesson-callout__body) > :is(ul, ol, blockquote) ol > li::marker {
+  color: var(--cosmetic-accent-hover);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+/* strong / em */
+:is(article.lesson-content, .lesson-callout__body)
+  > :is(p, ul, ol, blockquote, table, h1, h2, h3, h4)
+  strong {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+:is(article.lesson-content, .lesson-callout__body)
+  > :is(p, ul, ol, blockquote, table, h1, h2, h3, h4)
+  em {
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+/* A Callout's paragraphs and lists, in its own 14px: no margin but between
+   them, and no measure (the box is the measure). */
+.lesson-callout__body > :is(p, ul, ol) {
+  margin: 0;
+}
+.lesson-callout__body > * + :is(p, ul, ol) {
+  margin-top: 8px;
+}
+
+/* ─── Section headings - ■ 01. prefix ──────────────────────────────────── */
+
+article.lesson-content > h1 {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  letter-spacing: -0.02em;
+  margin-top: 0;
+  margin-bottom: 1.5rem;
+  line-height: 1.2;
+}
+
+article.lesson-content > h2 {
+  counter-increment: h2-counter;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  align-items: baseline;
+  font-size: clamp(30px, 3vw, 40px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--color-text-primary);
+  margin-top: 3.5rem;
+  margin-bottom: 1.25rem;
+  line-height: 1.05;
+  position: relative;
+  padding-left: 24px;
+}
+article.lesson-content > h2:first-child {
+  margin-top: 0;
+}
+
+article.lesson-content > h2::before {
+  content: counter(h2-counter, decimal-leading-zero);
+  font-family: var(--font-mono), "Courier New", monospace;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-disabled);
+  letter-spacing: 0.04em;
+}
+
+article.lesson-content > h2::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.3em;
+  bottom: 0.25em;
+  width: 3px;
+  background: var(--cosmetic-accent);
+}
+
+article.lesson-content > h3 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  letter-spacing: 0.01em;
+  margin-top: 1.75rem;
+  margin-bottom: 0.6rem;
+}
+
+article.lesson-content > h4 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+/* ─── Lesson callout / RETENIR boxes ────────────────────────────────────── */
+
+/* A quote the author wrote (">"), straight under the article like the rest of
+   the prose: a component's own <blockquote> keeps its look. What to keep from
+   the section, on a raised panel with the accent's edge, under a "Retenir" in
+   the display face. */
+article.lesson-content > blockquote {
+  position: relative;
+  background: #191c22;
+  border: 1px solid #303137;
+  border-left: 3px solid var(--cosmetic-accent);
+  padding: 20px 24px;
+  /* Top and bottom only: across, it sits on the prose's left edge. */
+  margin-block: 1.75rem;
+}
+
+article.lesson-content > blockquote::before {
+  content: "Retenir";
+  display: block;
+  font-family: var(--font-display), sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--cosmetic-accent-hover);
+  margin-bottom: 10px;
+}
+
+article.lesson-content > blockquote p {
+  color: var(--color-text-primary);
+  font-size: 16px;
+  line-height: 1.65;
+  margin: 0;
+}
+
+article.lesson-content > blockquote p + p {
+  margin-top: 8px;
+}
+
+/* At least as specific as the lesson's strong and inline code rules above, and
+   written after them, so these win without !important. */
+article.lesson-content > blockquote p strong {
+  color: var(--cosmetic-accent-hover);
+  font-weight: 600;
+}
+
+article.lesson-content > blockquote p code {
+  background: #0b0c0e;
+  border: 1px solid var(--color-border-subtle);
+  color: var(--cosmetic-accent-hover);
+}
+
+/* ─── A Callout (callout.tsx) ───────────────────────────────────────────────
+   The same flat panel for every type; the type's colour is its stripe, set
+   inline, and its icon's square. Its text sets the size its body's
+   paragraphs and lists inherit, a step under the prose's. */
+.lesson-callout {
+  display: flex;
+  gap: 14px;
+  padding: 16px 20px;
+  background: #121418;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--color-text-secondary);
+}
+.lesson-callout__icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 1px;
+  border: 1px solid currentColor;
+  font:
+    700 16px / 1 var(--font-display),
+    sans-serif;
+}
+.lesson-callout__title {
+  margin-bottom: 6px;
+  font:
+    700 22px / 1.15 var(--font-display),
+    sans-serif;
+}
+
+/* ─── Fenced code (code-block.tsx) ──────────────────────────────────────────
+   A header on the raised surface, the file or the language as data, and a
+   copy button the height of the header. The <pre> under it draws itself,
+   inline, on the equipped terminal theme. */
+.lesson-code {
+  margin: 1.5rem 0;
+}
+.lesson-code__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding-left: 16px;
+  background: #191c22;
+  border: 1px solid #303137;
+  border-left: 3px solid var(--cosmetic-accent);
+  border-bottom: 0;
+}
+.lesson-code__name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.lesson-code__file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font:
+    12px / 1.4 var(--font-mono),
+    monospace;
+  color: #c2bfb8;
+}
+.lesson-code__lang {
+  flex-shrink: 0;
+  font:
+    11px / 1 var(--font-mono),
+    monospace;
+  color: #aaa79f;
+}
+.lesson-code__danger {
+  flex-shrink: 0;
+  padding: 3px 7px;
+  border: 1px solid var(--color-state-danger);
+  color: var(--color-state-danger);
+  font:
+    600 11px / 1 var(--font-interface),
+    sans-serif;
+}
+.lesson-code-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: #aaa79f;
+  font:
+    500 12px / 1 var(--font-interface),
+    sans-serif;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    background 150ms ease;
+}
+.lesson-code-copy:hover {
+  color: #f4f2ed;
+  background: #121418;
+}
+.lesson-code-copy[data-copied="true"] {
+  color: var(--cosmetic-accent-hover);
+}
+.lesson-code-copy:focus-visible {
+  outline: 2px solid var(--cosmetic-accent-hover);
+  outline-offset: -2px;
+}
+
+/* ─── A link out of the lesson (external-link.tsx) ──────────────────────────
+   A row on the panel: the source in the meta grey, the title, the author's
+   line about it, and an arrow that leans out toward its corner while the
+   edge takes the accent. Flat: no glow on hover. */
+.lesson-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 16px 20px;
+  background: #121418;
+  border: 1px solid #303137;
+  color: #f4f2ed;
+  text-decoration: none;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease;
+}
+.lesson-link:hover {
+  background: #191c22;
+  border-color: var(--cosmetic-accent);
+}
+.lesson-link:focus-visible {
+  outline: 2px solid var(--cosmetic-accent-hover);
+  outline-offset: 2px;
+  border-color: var(--cosmetic-accent);
+}
+.lesson-link__body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.lesson-link__source {
+  font:
+    12px / 1.4 var(--font-mono),
+    monospace;
+  color: #aaa79f;
+  overflow-wrap: anywhere;
+}
+.lesson-link__title {
+  font:
+    600 16px / 1.35 var(--font-interface),
+    sans-serif;
+  color: #f4f2ed;
+  overflow-wrap: anywhere;
+}
+.lesson-link__description {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #c2bfb8;
+}
+.lesson-link__arrow {
+  width: 20px;
+  height: 20px;
+  color: #aaa79f;
+  transition:
+    transform 200ms ease,
+    color 150ms ease;
+}
+.lesson-link:is(:hover, :focus-visible) .lesson-link__arrow {
+  color: var(--cosmetic-accent-hover);
+  transform: translate(3px, -3px);
+}
+/* The inline variant, in a sentence: the prose's link, with its arrow. */
+.lesson-link-inline {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--cosmetic-accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition: color 150ms ease;
+}
+.lesson-link-inline:hover {
+  color: var(--cosmetic-accent-hover);
+}
+.lesson-link-inline__arrow {
+  display: inline-block;
+  width: 0.75em;
+  height: 0.75em;
+  margin-left: 3px;
+  vertical-align: -0.02em;
+  transition: transform 200ms ease;
+}
+.lesson-link-inline:is(:hover, :focus-visible) .lesson-link-inline__arrow {
+  transform: translate(2px, -2px);
+}
+.lesson-link-invalid {
+  font:
+    12px / 1.5 var(--font-mono),
+    monospace;
+  color: var(--color-state-danger);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lesson-code-copy,
+  .lesson-link,
+  .lesson-link__arrow,
+  .lesson-link-inline,
+  .lesson-link-inline__arrow {
+    transition: none;
+  }
+}

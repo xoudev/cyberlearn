@@ -1,0 +1,1000 @@
+/* ─── Reusable hover button classes (used across dashboard, lesson pages) ─── */
+
+/* Primary turquoise CTA */
+
+/* Text CTA link (e.g. section "Historique complet →") */
+.link-cta {
+  transition:
+    color 180ms ease,
+    border-color 180ms ease;
+}
+.link-cta:hover {
+  color: var(--color-text-primary) !important;
+  border-bottom-color: var(--color-text-muted) !important;
+}
+
+/* Inline action link (e.g. "Réviser →" in review rows) */
+.link-action {
+  transition:
+    color 180ms ease,
+    gap 180ms ease;
+}
+.link-action:hover {
+  color: var(--color-brand-turquoise) !important;
+}
+
+/* Review row hover */
+.review-row {
+  transition: background 150ms ease;
+}
+.review-row:hover {
+  background: var(--color-bg-overlay) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link-cta,
+  .link-action,
+  .review-row {
+    transition: none;
+  }
+}
+
+/* ─── Sidebar: logo, groups, items, account block ─────────────────────────
+   One stroke of accent on the page being read, and nothing that glows. The
+   words hide when the bar folds (.sidebar-label, above); the icons stay. */
+
+.sidebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 56px;
+  padding: 0 20px;
+  flex-shrink: 0;
+  text-decoration: none;
+  color: var(--color-text-primary);
+  border-bottom: 1px solid var(--color-border-subtle);
+  transition: opacity 150ms ease;
+}
+.sidebar-logo:hover {
+  opacity: 0.9;
+}
+.sidebar-wordmark {
+  font-family: var(--font-sans);
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+.sidebar-wordmark em {
+  font-style: normal;
+  color: var(--cosmetic-accent);
+}
+
+.sidebar-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 12px 12px 10px;
+}
+
+.sidebar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+}
+.sidebar-group + .sidebar-group {
+  border-top: 1px solid var(--color-border-subtle);
+}
+.sidebar-group-label {
+  display: block;
+  padding: 4px 10px 8px;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.sidebar-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 38px;
+  padding: 0 12px;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  border-left: 3px solid transparent;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+.sidebar-nav-item:hover {
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-elevated);
+}
+.sidebar-nav-item[aria-current="page"] {
+  color: var(--color-text-primary);
+  font-weight: 700;
+  background-color: var(--color-bg-elevated);
+  border-left-color: var(--cosmetic-accent);
+}
+.sidebar-nav-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+  transition: color 150ms ease;
+}
+.sidebar-nav-item:hover .sidebar-nav-icon {
+  color: var(--color-text-primary);
+}
+.sidebar-nav-item[aria-current="page"] .sidebar-nav-icon {
+  color: var(--cosmetic-accent);
+}
+.sidebar-nav-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar-nav-count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  background: color-mix(in srgb, var(--cosmetic-accent) 14%, transparent);
+  color: var(--cosmetic-accent);
+}
+
+/* The account block: layered profile card + Support / Mon profil popover tray */
+.sidebar-account {
+  flex-shrink: 0;
+  padding: 12px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+.sidebar-account-tray {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 6px;
+  background: var(--color-bg-overlay);
+  border: 1px solid var(--color-border-default);
+}
+.sidebar-account-tray-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 8px;
+  background: var(--color-bg-sunken);
+  color: var(--color-text-secondary);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+.sidebar-account-tray-btn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-elevated);
+}
+.sidebar-account-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-subtle);
+}
+.sidebar-account-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+.sidebar-account-user:hover b {
+  color: var(--cosmetic-accent);
+}
+/* ─── Avatar frames ────────────────────────────────────────────────────────
+   Square, like every Bastion surface. The picture sits on carbon, never on
+   the accent: an orange photo on an orange tile disappeared, and so did a
+   glyph drawn in the accent. What the learner equipped draws the frame
+   around it: the contour style (the HEXAGON_STYLE slot, named after the
+   shape it first had) gives the border its weight, its line and its tint,
+   the profile frame a second ring outside it, and cosmeticAvatarFilter
+   their glows. Every frame below shares these rules; each surface only sets
+   its size and the scale of the strokes (--avatar-scale). */
+:is(
+  .sidebar-avatar-frame,
+  .navbar-avatar-frame,
+  .profile-avatar-frame,
+  .pp-avatar,
+  .cl-avatar-frame
+) {
+  --avatar-ring: var(--cosmetic-hex-accent, var(--cosmetic-accent));
+  --avatar-scale: 0.6;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: calc(3px * var(--avatar-scale));
+  border: calc(var(--cosmetic-hex-stroke) * var(--avatar-scale) * 1px) var(--cosmetic-hex-line)
+    var(--avatar-ring);
+  background: color-mix(in srgb, var(--avatar-ring) calc(var(--cosmetic-hex-fill) * 100%), #121418);
+  outline: calc(2px * var(--avatar-scale) + 0.5px) solid var(--cosmetic-frame-accent);
+  outline-offset: calc(3px * var(--avatar-scale));
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    outline-color var(--dur-base) var(--ease-out);
+}
+:is(
+    .sidebar-avatar-frame,
+    .navbar-avatar-frame,
+    .profile-avatar-frame,
+    .pp-avatar,
+    .cl-avatar-frame
+  )
+  > :is(img, span) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  overflow: hidden;
+  background: #191c22;
+  color: #f4f2ed;
+}
+.sidebar-avatar-frame {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.sidebar-avatar {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  overflow: hidden;
+}
+.sidebar-account-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sidebar-account-text b {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 150ms ease;
+}
+.sidebar-account-text span {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar-icon-btn {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+.sidebar-icon-btn:hover {
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-overlay);
+}
+.sidebar-signout:hover {
+  color: var(--color-danger);
+}
+/* Folded: the way out, under the avatar the row has room for. */
+.sidebar-account-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 8px;
+}
+aside[data-state="collapsed"] .sidebar-account {
+  padding: 12px 8px;
+}
+
+/* Sidebar trigger (hamburger) */
+[data-sidebar="trigger"] {
+  color: var(--color-text-muted);
+  transition: color 180ms ease;
+}
+[data-sidebar="trigger"]:hover {
+  color: var(--color-text-secondary) !important;
+}
+
+/* Navbar search - focus ring */
+.navbar-search-input:focus {
+  border-color: var(--cosmetic-accent) !important;
+  box-shadow: none;
+}
+
+/* Navbar: the signed-in person's avatar, a link to their profile */
+.navbar-me {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-left: 4px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 180ms ease;
+}
+.navbar-me:hover {
+  background-color: var(--color-bg-elevated);
+}
+/* Navbar: the release notes, a button next to the friends and the bell. */
+.news-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px;
+  font:
+    600 13px var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #c2bfb8;
+  background: transparent;
+  border: 1px solid #303137;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+.news-chip:hover {
+  color: #f4f2ed;
+  background: #191c22;
+  border-color: #74767d;
+}
+.news-chip--fresh {
+  color: #f4f2ed;
+  border-color: var(--cosmetic-accent);
+  background: transparent;
+}
+.news-chip--fresh:hover {
+  background: #191c22;
+  border-color: var(--cosmetic-accent-hover);
+}
+.news-chip__dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  background: var(--cosmetic-accent);
+  box-shadow: 0 0 0 2px #0b0c0e;
+}
+/* Below the navbar's narrow breakpoint the word goes and the icon stays, as
+   the Wrapped chip drops its year. */
+@media (max-width: 560px) {
+  .news-chip__label {
+    display: none;
+  }
+}
+
+/* The release notes the button opens, in the news drawer
+   (components/changelog/): a timeline of the versions, newest first, the
+   latest one lit with the accent. */
+.news-log {
+  padding: 20px 24px 8px;
+}
+.news-log__lede {
+  margin: 0 0 28px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  color: #aaa79f;
+}
+.news-log__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.news-entry {
+  position: relative;
+  padding: 0 0 32px 34px;
+}
+/* The rail, from under this version's node down to the next one. */
+.news-entry::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 20px;
+  bottom: 0;
+  width: 1px;
+  background: #303137;
+}
+.news-entry__node {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 11px;
+  height: 11px;
+  background: #121418;
+  border: 2px solid #74767d;
+}
+.news-entry[data-latest="true"] .news-entry__node {
+  background: var(--cosmetic-accent);
+  border-color: var(--cosmetic-accent);
+}
+.news-entry__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.news-entry__version {
+  padding: 4px 10px;
+  font: 700 12px var(--font-mono);
+  color: #f4f2ed;
+  background: #0b0c0e;
+  border: 1px solid #74767d;
+}
+.news-entry[data-latest="true"] .news-entry__version {
+  background: #0b0c0e;
+  border-color: var(--cosmetic-accent);
+}
+.news-entry__latest {
+  font:
+    600 13px var(--font-interface),
+    sans-serif;
+  color: var(--cosmetic-accent-hover);
+}
+.news-entry__date {
+  margin-left: auto;
+  font:
+    13px var(--font-interface),
+    sans-serif;
+  color: #aaa79f;
+}
+.news-entry__title {
+  margin: 0 0 14px;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 600;
+  font-size: 28px;
+  line-height: 1.15;
+  color: #f4f2ed;
+}
+.news-entry__changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.news-change {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+/* Its colours are the change type's own (CHANGE_META), inline. */
+.news-change__type {
+  flex-shrink: 0;
+  min-width: 96px;
+  margin-top: 1px;
+  padding: 3px 8px;
+  font:
+    600 12px var(--font-interface),
+    sans-serif;
+  text-align: center;
+  border: 1px solid;
+}
+.news-change__text {
+  min-width: 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.55;
+  color: #c2bfb8;
+  overflow-wrap: anywhere;
+}
+/* A phone's drawer is the width of the screen: the type goes above its text
+   rather than taking a third of the line from it. */
+@media (max-width: 480px) {
+  .news-log {
+    padding: 16px 16px 4px;
+  }
+  .news-change {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+
+/* The settings drawer's own layout inside the SideDrawer (dialogs.css of
+   @cyberlearn/ui): the sections down one side and the section's forms beside
+   them. On a phone, where the drawer is full width, the sections become a row
+   to scroll. */
+.settings-drawer-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.settings-drawer-nav {
+  width: 176px;
+  flex-shrink: 0;
+  padding: 12px 0;
+  border-right: 1px solid var(--color-border-subtle);
+  overflow-y: auto;
+}
+.settings-drawer-content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 20px;
+}
+@media (max-width: 720px) {
+  .settings-drawer-body {
+    flex-direction: column;
+  }
+  .settings-drawer-nav {
+    width: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--color-border-subtle);
+    padding: 8px 12px;
+    overflow-x: auto;
+  }
+  /* One scrolling row of sections instead of a column over the content. */
+  .settings-drawer-nav .settings-nav {
+    flex-direction: row;
+    gap: 4px;
+  }
+  /* !important: the label lays itself out inline, as flex. */
+  .settings-drawer-nav .settings-nav__label {
+    display: none !important;
+  }
+  .settings-drawer-nav .settings-nav > button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
+/* The settings drawer's section list, and the two form rows that stack on a
+   narrow screen. */
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+@media (max-width: 600px) {
+  .settings-profile__row {
+    grid-template-columns: 1fr !important;
+  }
+}
+@media (max-width: 680px) {
+  .settings-visibility {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Copies something, and says so for a moment */
+.copy-button {
+  min-height: 36px;
+  padding: 0 12px;
+  background: transparent;
+  border: 1px solid #74767d;
+  color: #c2bfb8;
+  font-family: var(--font-interface), sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    color 200ms ease,
+    border-color 200ms ease;
+}
+.copy-button:hover {
+  color: #f4f2ed;
+  border-color: #f4f2ed;
+}
+.copy-button--copied {
+  color: var(--cosmetic-accent-hover);
+  border-color: var(--cosmetic-accent);
+}
+
+/* A number with its name, in three sizes */
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.stat-tile--center {
+  align-items: center;
+  text-align: center;
+}
+.stat-tile__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-interface), sans-serif;
+  font-weight: 600;
+  color: #aaa79f;
+}
+.stat-tile__idx {
+  font-family: var(--font-mono), monospace;
+  color: #74767d;
+}
+.stat-tile__value {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  line-height: 1;
+  color: #f4f2ed;
+}
+.stat-tile__sub {
+  font-family: var(--font-interface), sans-serif;
+  color: #aaa79f;
+}
+.stat-tile--sm {
+  border: 1px solid #303137;
+  padding: 10px 4px;
+  gap: 2px;
+}
+.stat-tile--sm .stat-tile__label {
+  font-size: 12px;
+  order: 2;
+}
+.stat-tile--sm .stat-tile__value {
+  font-size: 22px;
+}
+.stat-tile--md {
+  border: 1px solid #303137;
+  background: #121418;
+  padding: 14px 16px;
+  gap: 6px;
+}
+.stat-tile--md .stat-tile__label {
+  font-size: 13px;
+}
+.stat-tile--md .stat-tile__value {
+  font-size: 34px;
+}
+.stat-tile--lg {
+  padding: 26px 28px 22px;
+  gap: 14px;
+}
+.stat-tile--lg .stat-tile__label {
+  font-size: 13px;
+}
+.stat-tile--lg .stat-tile__value {
+  font-size: 48px;
+}
+.stat-tile--lg .stat-tile__sub {
+  font-size: 13px;
+  margin-top: -4px;
+}
+
+/* Nothing to list: one box for every page that has nothing to show */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 64px 32px;
+  border: 1px solid #303137;
+  background: #121418;
+  text-align: center;
+}
+.empty-state__glyph {
+  color: #aaa79f;
+  margin-bottom: 6px;
+}
+.empty-state__title {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 600;
+  font-size: 30px;
+  line-height: 1.1;
+  color: #f4f2ed;
+}
+.empty-state__message {
+  margin: 0;
+  max-width: 520px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #c2bfb8;
+}
+.empty-state__action {
+  margin-top: 12px;
+}
+
+/* The avatars drawn by AvatarView: each surface its own box, the drawing shared */
+/* The navbar's picture: framed by the shared avatar rules above. The frame
+   has a size of its own, as the sidebar's does: the shared rule stretches the
+   picture to its frame, and a frame sized by its content let an uploaded
+   photo or a built-in avatar come out at its own, much larger size. */
+.navbar-avatar-frame {
+  width: 34px;
+  height: 34px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.chrome-actions .navbar-avatar-frame {
+  width: 37px;
+  height: 37px;
+}
+.navbar-avatar {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+.lesson-author__avatar {
+  width: 34px;
+  height: 34px;
+  background: color-mix(in srgb, var(--cosmetic-accent) 18%, var(--color-bg-overlay));
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  overflow: hidden;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--cosmetic-accent);
+}
+.lesson-author__avatar--gone {
+  background: var(--color-bg-overlay);
+  color: var(--color-text-muted);
+}
+.profile-avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-sans);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+span.profile-avatar {
+  font-size: 56px;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Navbar: a page reached by its icon alone, the settings behind the gear */
+.navbar-icon-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: var(--color-text-muted);
+  border: 1px solid transparent;
+  text-decoration: none;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+.navbar-icon-link:hover {
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-elevated);
+}
+
+/* Breadcrumb links */
+.breadcrumb-link {
+  transition: color 150ms ease;
+}
+.breadcrumb-link:hover {
+  color: var(--color-text-primary) !important;
+}
+
+/* Back/return nav links */
+.back-link {
+  transition: color 150ms ease;
+}
+.back-link:hover {
+  color: var(--color-text-secondary) !important;
+}
+
+/* Generic clickable card - lift on hover */
+.card-lift {
+  transition:
+    border-color 200ms ease,
+    transform 200ms ease;
+}
+.card-lift:hover {
+  border-color: #74767d !important;
+}
+
+/* Notification bell */
+.notif-bell {
+  transition: color 150ms ease;
+}
+/* Navbar: the friends and the bell, lit while their panel is open */
+.panel-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  color: #aaa79f;
+  transition: all 150ms ease;
+}
+.panel-button--open {
+  color: #f4f2ed;
+  background: #191c22;
+  border-color: var(--cosmetic-accent);
+}
+.notif-bell:hover {
+  color: var(--color-text-secondary) !important;
+}
+
+/* Notification rows: a link, a button or plain text, drawn the same way. */
+.notif-row {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 18px;
+  border: 0;
+  border-bottom: 1px solid #303137;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  transition: background-color 150ms ease;
+}
+a.notif-row,
+button.notif-row {
+  cursor: pointer;
+}
+a.notif-row:hover,
+button.notif-row:hover {
+  background-color: #191c22 !important;
+}
+.notif-row:focus-visible {
+  outline: 2px solid var(--cosmetic-accent-hover);
+  outline-offset: -2px;
+}
+/* A friend request answered from its notice: the row, then its two buttons
+   under the text (past the 32px mark and its gap), one rule under both. */
+.notif-item {
+  border-bottom: 1px solid #303137;
+}
+.notif-item > .notif-row {
+  border-bottom: 0;
+}
+.notif-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 18px 14px 62px;
+}
+.notif-answer--said {
+  font:
+    13px var(--font-interface),
+    sans-serif;
+  color: #aaa79f;
+}
+.notif-answer-error {
+  flex-basis: 100%;
+  font:
+    13px var(--font-interface),
+    sans-serif;
+  color: var(--color-state-danger);
+}
+
+/* A challenge's hints, each a button (hints-panel.tsx). */
+.hint-row:hover:not(:disabled):not([aria-disabled="true"]) {
+  border-color: #f4f2ed;
+}
+.hint-row:focus-visible,
+.hint-revealed:focus-visible {
+  outline: 2px solid var(--cosmetic-accent-hover);
+  outline-offset: 3px;
+}
+
+/* Footer/nav text links */
+.footer-link {
+  /* A finger's height: the landing's footer links were 10px-tall text. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  transition: color 180ms ease;
+}
+.footer-link:hover {
+  color: var(--color-text-secondary) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .breadcrumb-link,
+  .back-link,
+  .card-lift,
+  .notif-bell,
+  .notif-row,
+  .footer-link {
+    transition: none;
+  }
+  .card-lift:hover {
+    transform: none;
+  }
+}
+
+/* Responsive layout utilities (mobile-first, full-screen canvas) ────────── */
+
+/* Standard app page container - full-screen fluid layout */
+.page-container,
+.lesson-page,
+.chx,
+.fo-page,
+.tle-page,
+.learning-dashboard,
+.pc2-root .pc2 {
+  max-width: none;
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--page-space-top) var(--page-gutter) var(--page-space-bottom);
+  position: relative;
+}
+
+/* Navbar: responsive padding + gap */
+.navbar-header {
+  gap: 12px;
+  padding: 0 12px;
+}
+@media (min-width: 768px) {
+  .navbar-header {
+    gap: 24px;
+    padding: 0 28px;
+  }
+}

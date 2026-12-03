@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { NAVBAR_PANEL_INSET, NAVBAR_PANEL_TOP } from "@/lib/chrome";
-import { cssBlock, cssValue, mediaRule } from "@/test/css";
+import { cssBlock, cssValue, mediaRule, readGlobalsCss } from "@/test/css";
 
 /**
  * The panels hanging from the navbar's friends and bell buttons were 340 and
@@ -14,7 +12,7 @@ import { cssBlock, cssValue, mediaRule } from "@/test/css";
  * There is no layout in jsdom, so the stylesheet's rules are what is checked.
  */
 
-const SHEET = readFileSync(path.resolve(__dirname, "../../app/globals.css"), "utf8");
+const SHEET = readGlobalsCss();
 const BELOW_TABLET = "(max-width: 767px)";
 
 /** A rule that has to be there: its body, or a failure naming it. */

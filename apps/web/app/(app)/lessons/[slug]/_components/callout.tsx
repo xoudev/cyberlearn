@@ -11,8 +11,8 @@ const VARIANTS: Record<CalloutType, { color: string; icon: string }> = {
   info: { color: "var(--color-info)", icon: "i" },
   tip: { color: "var(--cosmetic-accent)", icon: "✓" },
   warning: { color: "var(--color-warning)", icon: "!" },
-  danger: { color: "var(--color-category-cybersec)", icon: "✕" },
-  note: { color: "#74767d", icon: "·" },
+  danger: { color: "var(--color-state-danger)", icon: "✕" },
+  note: { color: "#9497a0", icon: "·" },
 };
 
 export interface CalloutProps {

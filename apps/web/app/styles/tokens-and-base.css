@@ -1,0 +1,776 @@
+/* The page vocabulary: the names the page stylesheets and the CSS modules
+   use (--fg-primary, --border, --brand-turquoise, --font-body, --dur-base),
+   defined once, on the design tokens. Four pages (the exam, a path, the
+   catalogue, the glossary) each carried their own copy of it, no two alike:
+   #1a1640 or var(--color-border-subtle) for the subtle border, var(--color-text-faint) or var(--color-text-disabled) for disabled
+   text. Five stylesheets (not-found, banned, the public catalogue, the forum,
+   the story) read these names where nothing had defined them, and drew with
+   no colour at all.
+
+   Declared on the cosmetics wrapper as well as on :root: --cosmetic-accent is
+   set there by data-accent, and a variable alias is resolved where it is
+   declared, so an alias on :root alone would keep the default accent. */
+:root,
+[data-accent] {
+  --brand-blue: var(--color-brand-blue);
+  --brand-blue-hover: var(--cosmetic-accent-hover);
+  --brand-turquoise: var(--cosmetic-accent);
+  --brand-turquoise-hover: var(--cosmetic-accent-hover);
+  /* Flat since Bastion: the name stays for the stylesheets that read it. */
+  --brand-gradient: linear-gradient(var(--cosmetic-accent), var(--cosmetic-accent));
+  --teal: var(--cosmetic-accent);
+  --bg-base: var(--color-bg-base);
+  --bg-primary: var(--color-bg-base);
+  --bg-card: var(--color-bg-elevated);
+  --bg-card-hover: var(--color-bg-overlay);
+  --bg-input: var(--color-bg-sunken);
+  --border: var(--color-border-default);
+  --border-subtle: var(--color-border-subtle);
+  --border-strong: #383e4c;
+  --fg-primary: var(--color-text-primary);
+  --fg-secondary: var(--color-text-secondary);
+  --fg-tertiary: var(--color-text-muted);
+  --fg-disabled: var(--color-text-disabled);
+  --fg-inverse: var(--color-bg-base);
+  /* The rewards' amber (records, certificates, the streak), not the warning. */
+  --amber: var(--color-rarity-legendary);
+  --warning: var(--amber);
+  --red: var(--color-danger);
+  --danger: var(--color-danger);
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 280ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+:root {
+  --font-display: var(--font-sans);
+  --font-body: var(--font-sans);
+}
+body {
+  --font-sans: var(--font-interface);
+  --font-body: var(--font-interface);
+}
+@plugin "@tailwindcss/typography";
+
+@theme inline {
+  --font-family-sans: var(--font-sans), system-ui, sans-serif;
+  --font-family-mono: var(--font-mono), "Courier New", monospace;
+}
+
+/*
+ * Dark mode variant for Tailwind v4.
+ * next-themes adds class="dark" to <html> when dark mode is active.
+ * This enables dark: prefixed Tailwind utilities (e.g., dark:bg-background).
+ */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Map design tokens → Tailwind v4 color utilities.
+ *
+ * @theme inline generates CSS utilities without emitting extra variables.
+ * Gives us: bg-background, text-foreground, border-border, bg-card, etc.
+ * These are used by shadcn components and our brand components.
+ */
+@theme inline {
+  /* shadcn semantic colors */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Sidebar */
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Brand utilities */
+  --color-brand-blue: var(--color-brand-blue);
+  --color-brand-turquoise: var(--color-brand-turquoise);
+
+  /* Semantic utilities */
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
+  --color-danger: var(--color-danger);
+  --color-info: var(--color-info);
+
+  /* Rarity utilities */
+  --color-rarity-common: var(--color-rarity-common);
+  --color-rarity-rare: var(--color-rarity-rare);
+  --color-rarity-epic: var(--color-rarity-epic);
+  --color-rarity-legendary: var(--color-rarity-legendary);
+
+  /* Border radius scale */
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+}
+
+/* ─── Base styles ─────────────────────────────────────────────────────────── */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background-color: var(--color-bg-base);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  scroll-behavior: smooth;
+  /* An anchor lands below the sticky navbar: STICKY_TOP in lib/chrome.ts. */
+  scroll-padding-top: 80px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--cosmetic-accent) 26%, transparent);
+  color: var(--color-text-primary);
+}
+
+/* ─── Sidebar collapsed: hide text labels ────────────────────────────────── */
+aside[data-state="collapsed"] .sidebar-label {
+  display: none;
+}
+aside[data-state="collapsed"] .sidebar-group-label {
+  display: none;
+}
+aside[data-state="collapsed"] .sidebar-group + .sidebar-group {
+  border-top: 1px solid var(--color-border-subtle);
+}
+aside[data-state="collapsed"] .sidebar-logo,
+aside[data-state="collapsed"] .sidebar-nav-item,
+aside[data-state="collapsed"] .sidebar-account-row {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+aside[data-state="collapsed"] .sidebar-nav-item {
+  gap: 0;
+}
+
+/* ─── Sidebar - CSS-based responsive drawer ──────────────────────────────── */
+
+/* Desktop: sticky in-flow sidebar */
+.sidebar-wrapper {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex-shrink: 0;
+  transition:
+    width 200ms ease-linear,
+    min-width 200ms ease-linear;
+  background: var(--color-bg-base);
+  border-right: 1px solid var(--color-border-subtle);
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 12px;
+}
+
+/* Tablet + mobile: fixed drawer that slides in from the left. */
+@media (max-width: 1023px) {
+  .sidebar-wrapper {
+    position: fixed;
+    top: 0;
+    left: 0;
+    /* The dynamic viewport: on iOS Safari 100vh is the height with the browser
+       bars folded away, so with the toolbar showing the foot of the drawer (the
+       account block, the only way to sign out) sat beneath it. */
+    height: 100vh;
+    height: 100dvh;
+    z-index: 49;
+    width: 280px !important;
+    min-width: 280px !important;
+    transform: translateX(-100%);
+    transition: transform 200ms ease-in-out;
+    background: var(--color-bg-base);
+    border-right: 1px solid var(--color-border-subtle);
+  }
+
+  .sidebar-wrapper[data-mobile-open="true"] {
+    transform: translateX(0);
+  }
+
+  .sidebar-mobile-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    z-index: 48;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-wrapper {
+    transition: none;
+  }
+}
+
+/* What stands in the sidebar's place while it streams in (components/app-shell.tsx).
+   It holds the column's width from the breakpoint where the sidebar is a column
+   in the flow (the drawer media query above ends at 1023px, MOBILE_BREAKPOINT in
+   hooks/use-mobile.ts) and nothing below it: there the sidebar is a drawer out
+   of the flow, and a fixed 240px here left the page 135px of a 375px phone,
+   which Chrome mobile answered by widening the layout window. */
+.sidebar-fallback {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .sidebar-fallback {
+    display: block;
+    width: 240px;
+    flex-shrink: 0;
+    background: var(--color-bg-base);
+    border-right: 1px solid var(--color-border-subtle);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
+
+/* ─── Dashboard animations ───────────────────────────────────────────────── */
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes sidebar-pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes xp-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes glow-border {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  51%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* "Niveau N atteint" (components/level-reached.tsx): on its own after a quest
+   claim, as a banner inside the lesson recap. */
+.level-reached {
+  text-align: center;
+}
+.level-reached__eyebrow {
+  margin-bottom: 18px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: #aaa79f;
+}
+.level-reached__figure {
+  margin-bottom: 6px;
+  font-family: var(--font-display, sans-serif);
+  font-weight: 800;
+  font-size: 72px;
+  line-height: 1;
+  color: var(--cosmetic-accent);
+}
+.level-reached__label {
+  margin-bottom: 24px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f4f2ed;
+}
+.level-reached--sm {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid #303137;
+  background: #191c22;
+}
+.level-reached--sm .level-reached__eyebrow {
+  margin-bottom: 6px;
+}
+.level-reached--sm .level-reached__figure {
+  margin-bottom: 4px;
+  font-size: 40px;
+}
+.level-reached--sm .level-reached__label {
+  margin-bottom: 0;
+}
+
+/* The progress bar (components/progress-bar.tsx): a track, a fill, at most a
+   tick and a bright tip. The catalogue's hero, the cards, the class list, the
+   exam, the badges and the quests all draw this one. */
+.pbar {
+  position: relative;
+  height: 4px;
+  background: #303137;
+  overflow: hidden;
+}
+.pbar--xs {
+  height: 3px;
+}
+.pbar--md {
+  height: 6px;
+}
+.pbar--lg {
+  height: 8px;
+}
+.pbar--xl {
+  height: 12px;
+}
+.pbar--open {
+  overflow: visible;
+}
+.pbar__fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--cosmetic-accent);
+}
+.pbar--warning .pbar__fill {
+  background: var(--color-state-warning);
+}
+.pbar--color .pbar__fill {
+  background: var(--pbar-color);
+}
+.pbar--animated .pbar__fill {
+  transition: width 700ms ease-out;
+}
+.pbar__fill--tip::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: #f4f2ed;
+}
+.pbar__mark {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 2px;
+  background: var(--color-text-secondary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pbar--animated .pbar__fill {
+    transition: none;
+  }
+}
+
+/* The row of tabs (components/tabs.tsx): the current view underlined in the
+   accent. The profile, the casier, the leaderboard and a class share it. */
+.tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  row-gap: 8px;
+  border-bottom: 1px solid #303137;
+  margin-bottom: 20px;
+}
+.tabs__tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  font-family: var(--font-interface), sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  color: #aaa79f;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 150ms ease;
+}
+.tabs__tab:hover {
+  color: #f4f2ed;
+}
+.tabs__tab[data-active="true"] {
+  color: #f4f2ed;
+  border-bottom-color: var(--cosmetic-accent);
+}
+.tabs__count {
+  padding: 1px 6px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #aaa79f;
+  border: 1px solid #303137;
+}
+.tabs__tab[data-active="true"] .tabs__count {
+  color: var(--cosmetic-accent-hover);
+  border-color: color-mix(in srgb, var(--cosmetic-accent) 55%, transparent);
+}
+.tabs__trailing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 0 4px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 13px;
+  color: #aaa79f;
+}
+
+/* The row of filters (components/pills.tsx, a historical name: they are
+   square): a square dot in the colour of the thing filtered, the pressed one
+   outlined in it. */
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pill {
+  --pill-color: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  background: transparent;
+  border: 1px solid #74767d;
+  color: #c2bfb8;
+  font-family: var(--font-interface), sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background 150ms ease;
+}
+.pill:hover {
+  color: #f4f2ed;
+  border-color: #f4f2ed;
+}
+.pill[data-active="true"] {
+  color: #f4f2ed;
+  border-color: var(--pill-color);
+  background: #191c22;
+  box-shadow: inset 0 -2px 0 var(--pill-color);
+}
+.pill__dot {
+  width: 8px;
+  height: 8px;
+  background: var(--pill-color);
+}
+.pill__count {
+  padding: 1px 6px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #aaa79f;
+  border: 1px solid #303137;
+}
+.pill[data-active="true"] .pill__count {
+  color: var(--pill-color);
+  border-color: color-mix(in oklab, var(--pill-color) 38%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabs__tab,
+  .pill {
+    transition: none;
+  }
+}
+
+/* The corner brackets (app/_components/corner-brackets.tsx, Brackets): four
+   spans on a card's corners, in the accent unless the card sets --bk-color.
+   Three stylesheets each had their own copy. */
+.bk {
+  display: none;
+}
+
+/* A hero title with one word in the brand gradient: <h1 class="gradient-title">Le <em>mot</em></h1> */
+.gradient-title em {
+  font-style: normal;
+  color: var(--cosmetic-accent);
+}
+
+/* A section's heading: the leaderboard, the forum. A condensed title, the
+   Bastion way; it used to be a mono line prefixed "// ". */
+.section-head {
+  margin: 0;
+  font:
+    600 26px / 1.1 var(--font-display),
+    sans-serif;
+  color: #f4f2ed;
+}
+
+/* The card: 4-level surface depth (Elevated #121418, Sunken #0D0E12, Overlay #191C22) */
+.card {
+  border: 1px solid #303137;
+  background: #121418;
+}
+.card--sunken {
+  border-color: #303137;
+  background: #0d0e12;
+}
+.card--ghost {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The small label. Its name is historical: it was small capitals in the
+   monospace, spaced out, the old art direction's "terminal" voice. Bastion
+   writes labels in the interface face, in sentence case; the monospace is
+   for code and data. */
+.mono-label {
+  font-family: var(--font-interface), sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.mono-label--xs {
+  font-size: 12px;
+}
+.mono-label--md {
+  font-size: 14px;
+}
+
+/* The button, one family (Atelier Carbone & Cuivre) */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  justify-self: start;
+  height: 44px;
+  padding: 0 22px;
+  font-family: var(--font-interface), sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  color: #0b0c0e;
+  background: var(--cosmetic-accent);
+  border: 1px solid var(--cosmetic-accent);
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+.btn:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--cosmetic-accent-hover);
+  border-color: var(--cosmetic-accent-hover);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--cosmetic-accent-hover);
+  outline-offset: 3px;
+}
+.btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.btn--ghost {
+  color: #f4f2ed;
+  background: transparent;
+  border-color: #74767d;
+}
+.btn--ghost:hover:not(:disabled):not([aria-disabled="true"]) {
+  color: #f4f2ed;
+  background: #191c22;
+  border-color: #f4f2ed;
+}
+.btn--accent {
+  color: #0b0c0e;
+  background: var(--cosmetic-accent);
+  border-color: var(--cosmetic-accent);
+}
+.btn--accent:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--cosmetic-accent-hover);
+  border-color: var(--cosmetic-accent-hover);
+}
+.btn--accent.btn--ghost {
+  color: var(--cosmetic-accent-hover);
+  background: transparent;
+  border-color: var(--cosmetic-accent);
+}
+.btn--accent.btn--ghost:hover:not(:disabled):not([aria-disabled="true"]) {
+  color: #0b0c0e;
+  background: var(--cosmetic-accent);
+  border-color: var(--cosmetic-accent);
+}
+.btn--danger {
+  color: #141518;
+  background: var(--color-state-danger);
+  border-color: var(--color-state-danger);
+}
+.btn--danger:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: #ffb3b9;
+  border-color: #ffb3b9;
+}
+.btn--danger.btn--ghost {
+  color: var(--color-state-danger);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--color-state-danger) 55%, transparent);
+}
+.btn--danger.btn--ghost:hover:not(:disabled):not([aria-disabled="true"]) {
+  color: var(--color-state-danger);
+  background: #191c22;
+  border-color: var(--color-state-danger);
+}
+.btn--warning {
+  color: #141518;
+  background: var(--color-state-warning);
+  border-color: var(--color-state-warning);
+}
+.btn--warning:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: #ffd699;
+  border-color: #ffd699;
+}
+.btn--gold.btn--ghost {
+  color: var(--color-state-success);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--color-state-success) 55%, transparent);
+}
+.btn--gold.btn--ghost:hover:not(:disabled):not([aria-disabled="true"]) {
+  color: var(--color-state-success);
+  background: #191c22;
+  border-color: var(--color-state-success);
+}
+.btn--sm {
+  height: 36px;
+  padding: 0 14px;
+  gap: 8px;
+  font-size: 13px;
+}
+.btn--lg {
+  height: 48px;
+  padding: 0 26px;
+  font-size: 15px;
+}
+.btn--block {
+  display: flex;
+  width: 100%;
+  justify-self: stretch;
+}
+/* A final action's question, asked in place of its button
+   (components/confirm-button.tsx). */
+.confirm-step {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.confirm-step__question {
+  font:
+    600 13px var(--font-interface),
+    sans-serif;
+  color: var(--color-state-danger);
+}
+/* What answering yes does: a line of its own, under the question and its
+   answers. */
+.confirm-step__detail {
+  flex-basis: 100%;
+  font:
+    13px / 1.5 var(--font-interface),
+    sans-serif;
+  color: #aaa79f;
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition: none;
+  }
+}
+
+/* Skeleton shimmer moved to a scoped, co-located stylesheet:
+   apps/web/components/ui/skeleton.css (.cl-skel / .cl-skel-card). */

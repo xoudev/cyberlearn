@@ -53,7 +53,7 @@ export function CertificatesList({
         <section className="certificate-next">
           <div className="certificate-next__brand">
             <BastionLogo size={64} />
-            <span>Bastion / CyberLearn</span>
+            <span>CyberLearn · Certificat vérifiable</span>
           </div>
           <div className="certificate-next__body">
             <p className="workspace-kicker">Ton prochain cap</p>

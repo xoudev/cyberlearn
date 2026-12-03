@@ -140,7 +140,7 @@
 .home-button--quiet {
   color: #f4f2ed;
   background: transparent;
-  border-color: #4a4d54;
+  border-color: #6e717a;
 }
 .home-button--quiet:hover {
   background: #191c22;
@@ -1509,7 +1509,8 @@
 }
 @media (max-width: 800px) {
   .home-nav-links {
-    display: none;
+    margin-left: 0;
+    gap: 12px;
   }
   .home-nav-inner {
     min-height: 76px;
@@ -1585,28 +1586,32 @@
     width: calc(100% - 40px);
   }
   .home-nav-inner {
-    padding-inline: 20px;
-    gap: 12px;
+    padding-inline: 16px;
+    gap: 8px 12px;
     min-height: 72px;
+    flex-wrap: wrap;
   }
   .home-wordmark {
-    font-size: 25px;
+    font-size: 24px;
     gap: 8px;
   }
   .home-wordmark svg {
-    width: 27px;
-    height: 27px;
+    width: 26px;
+    height: 26px;
+  }
+  .home-nav-links a {
+    font-size: 12px;
   }
   .home-nav-actions {
-    gap: 13px;
+    gap: 12px;
   }
   .home-nav-login {
-    font-size: 11px;
+    font-size: 12px;
   }
   .home-nav .home-button {
     padding-inline: 12px;
     min-height: 44px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .home-nav-register-long {
     display: none;
@@ -1727,11 +1732,11 @@
     gap: 8px;
   }
   .home-nav-login {
-    font-size: 10px;
+    font-size: 12px;
   }
   .home-nav .home-button {
     padding-inline: 10px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .home-wrap {
     width: calc(100% - 32px);

@@ -22,7 +22,7 @@ export function PublicNavbar(): React.JSX.Element {
           </Link>
           <Link href="/register" className="home-button home-button--primary">
             <span className="home-nav-register-long">Commencer gratuitement</span>
-            <span className="home-nav-register-short">Commencer</span>
+            <span className="home-nav-register-short">Créer un compte</span>
           </Link>
         </div>
       </div>

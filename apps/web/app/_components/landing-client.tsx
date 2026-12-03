@@ -267,7 +267,7 @@ export function LandingClient({
                 const count = domainCounts?.[category] ?? 0;
                 return (
                   <li key={category} data-home-reveal>
-                    <Link href="/catalogue" className="home-domain">
+                    <Link href={`/catalogue?category=${category}`} className="home-domain">
                       <span className="home-domain-index home-mono" aria-hidden="true">
                         {pad(index + 1)}
                       </span>
@@ -412,7 +412,7 @@ export function LandingClient({
                 {featuredPaths.map((path) => (
                   <Link
                     key={path.slug}
-                    href={`/catalogue#${path.slug}`}
+                    href={`/catalogue/${path.slug}`}
                     className="home-path"
                     data-home-reveal
                   >

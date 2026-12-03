@@ -600,11 +600,6 @@ function PythonChallengeBody({
           )}
         </div>
       )}
-
-      <style>{`
-        @keyframes spin  { to { transform: rotate(360deg); } }
-        @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.4; } }
-      `}</style>
     </div>
   );
 }

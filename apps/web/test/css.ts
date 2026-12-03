@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 /**
  * A stylesheet read as text, for the tests that pin a rule the browser alone
  * would otherwise show (a width at a breakpoint, a touch target): there is no
@@ -7,6 +10,17 @@
  * string or a url() is not handled, and none of the sheets read has one in the
  * rules looked at.
  */
+
+const WEB_APP_DIR = path.resolve(__dirname, "../app");
+const LOCAL_STYLES_IMPORT_RE = /^@import\s+"(\.\/styles\/[^"]+)";\s*$/gm;
+
+/** Reads apps/web/app/globals.css with its local ./styles/*.css imports inlined in order. */
+export function readGlobalsCss(): string {
+  const entry = readFileSync(path.join(WEB_APP_DIR, "globals.css"), "utf8");
+  return entry.replace(LOCAL_STYLES_IMPORT_RE, (_match, rel: string) =>
+    readFileSync(path.join(WEB_APP_DIR, rel), "utf8"),
+  );
+}
 
 interface Block {
   /** What comes before the brace: a selector list, or an at-rule and its condition. */

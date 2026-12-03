@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { logger } from "@cyberlearn/lib/logger";
 
 const externalLinkPropsSchema = z.object({
   href: z.url(),
@@ -69,9 +70,9 @@ export function ExternalLink(rawProps: ExternalLinkProps): React.JSX.Element {
 
   if (!result.success || !isSafeUrl(result.data.href)) {
     if (process.env.NODE_ENV !== "production") {
-      console.warn(
-        "[ExternalLink] invalid props:",
-        result.success ? "unsafe URL" : z.flattenError(result.error),
+      logger.warn(
+        { details: result.success ? "unsafe URL" : z.flattenError(result.error) },
+        "[ExternalLink] invalid props",
       );
     }
     return <span className="lesson-link-invalid">[ExternalLink] URL invalide</span>;

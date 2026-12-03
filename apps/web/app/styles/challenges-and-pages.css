@@ -1,0 +1,245 @@
+/* ─── Défis/Challenges pages ─────────────────────────────────────────────────
+   The list and a challenge's page share this container; the list draws the
+   rest in app/(app)/challenges/_components/challenges.css. */
+
+/* A challenge's hero and content grid: the briefing card and the rail beside
+   them where there is room, below them where there is not. They were inline
+   grids, which cannot have a breakpoint: on a phone the rail kept its 320px
+   and the left column - title, instructions, flag form - was squeezed to
+   nothing. 1080px, as for a path's aside: the app sidebar takes 240px back
+   from 1024px. */
+.chx-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  margin-bottom: 40px;
+  align-items: start;
+}
+.chx-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+.chx-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+@media (min-width: 1081px) {
+  .chx-hero {
+    grid-template-columns: minmax(0, 1.6fr) minmax(380px, 1fr);
+    gap: 56px;
+    margin-bottom: 56px;
+  }
+  .chx-body {
+    grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
+    gap: 48px;
+  }
+  /* Its top comes from StickyRail: below the navbar, or by its bottom when too tall to fit. */
+  .chx-rail {
+    position: sticky;
+  }
+}
+
+/* ─── Challenge instructions - prose typography ──────────────────────────── */
+
+.challenge-instructions p {
+  font-family: var(--font-interface), sans-serif;
+  font-size: 15px;
+  line-height: 1.75;
+  color: #c2bfb8;
+  margin: 0 0 16px;
+}
+.challenge-instructions h1,
+.challenge-instructions h2,
+.challenge-instructions h3 {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #f4f2ed;
+  margin: 28px 0 12px;
+}
+.challenge-instructions h1 {
+  font-size: 32px;
+}
+.challenge-instructions h2 {
+  font-size: 28px;
+}
+.challenge-instructions h3 {
+  font-size: 24px;
+  margin: 24px 0 10px;
+}
+.challenge-instructions ul,
+.challenge-instructions ol {
+  padding-left: 1.4em;
+  margin: 0 0 16px;
+  font-family: var(--font-interface), sans-serif;
+  color: #c2bfb8;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.challenge-instructions :is(ul, ol) > li::marker {
+  color: #aaa79f;
+  font-family: var(--font-interface), sans-serif;
+}
+.challenge-instructions code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: #191c22;
+  border: 1px solid #303137;
+  color: #f4f2ed;
+  padding: 1px 6px;
+}
+.challenge-instructions pre {
+  background: #121418;
+  border: 1px solid #303137;
+  padding: 16px 20px;
+  overflow-x: auto;
+  margin: 0 0 20px;
+}
+.challenge-instructions pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 13px;
+  color: #c2bfb8;
+}
+.challenge-instructions blockquote {
+  border-left: 3px solid #74767d;
+  padding: 10px 16px;
+  margin: 0 0 16px;
+  color: #c2bfb8;
+}
+.challenge-instructions strong {
+  color: #f4f2ed;
+  font-weight: 600;
+}
+.challenge-instructions a {
+  color: var(--cosmetic-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.challenge-instructions hr {
+  border: none;
+  border-top: 1px solid #303137;
+  margin: 24px 0;
+}
+
+/* ── Legal pages ──────────────────────────────────────────────────────────── */
+.legal-back-link {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-family: var(--font-mono);
+  text-decoration: none;
+  transition: color 200ms;
+}
+.legal-back-link:hover {
+  color: var(--color-text-secondary);
+}
+
+/* Classmates. Two columns on a wide screen, one when the names would otherwise
+   be squeezed against the level - a roster is read by name, so the name gets
+   the room and the meta takes the ellipsis. */
+.class-roster__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.class-roster__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--color-text-primary);
+}
+.class-roster__meta {
+  flex: none;
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+}
+
+/* ─── Page chrome ─────────────────────────────────────────────────────────
+   The breadcrumb, eyebrow and title every page of the app opens with. It was
+   written inline on each of them, which is why the class page - written later
+   and without it - read as a different product. Extracted here so a new page
+   gets the pattern by using it rather than by remembering it. */
+
+.pg-crumb {
+  display: inline-flex;
+  /* It ends on a slug or a title, which can be long: it goes on to a second
+     line rather than running off a phone, or being cut by the page's clip. */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: 100%;
+  margin-bottom: 26px;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 13px;
+  color: #aaa79f;
+}
+.pg-crumb b {
+  color: #c2bfb8;
+  font-weight: 600;
+}
+.pg-crumb__sep {
+  color: #74767d;
+}
+.pg-crumb__leaf {
+  color: #f4f2ed;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pg-crumb__link {
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: color 150ms ease;
+}
+.pg-crumb__link:hover {
+  color: #f4f2ed;
+  text-decoration: underline;
+  text-decoration-color: var(--cosmetic-accent);
+  text-underline-offset: 4px;
+}
+
+.pg-eyebrow {
+  margin-bottom: 14px;
+  font:
+    600 13px / 1.5 var(--font-interface),
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #aaa79f;
+}
+.pg-eyebrow b {
+  color: var(--cosmetic-accent-hover);
+  font-weight: 600;
+}
+
+.pg-title {
+  margin: 0 0 18px;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: clamp(40px, 5.4vw, 72px);
+  line-height: 1;
+  letter-spacing: 0;
+  color: #f4f2ed;
+}
+
+.pg-lede {
+  max-width: 62ch;
+  margin: 0 0 44px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #c2bfb8;
+}
