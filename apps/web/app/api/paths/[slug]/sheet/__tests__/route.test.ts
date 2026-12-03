@@ -3,12 +3,27 @@ import type { RevisionSheet } from "@cyberlearn/lib/paths/sheet";
 
 const m = vi.hoisted(() => ({
   getUser: vi.fn<() => Promise<{ data: { user: { id: string } | null } }>>(),
+  getAal: vi.fn(),
+  findActiveBan: vi.fn(),
+  checkModuleSheetPdf: vi.fn(),
   loadSheet: vi.fn<(slug: string, viewerId: string, n: number) => Promise<RevisionSheet | null>>(),
   renderSheetPdf: vi.fn<(sheet: RevisionSheet) => Promise<Buffer>>(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
-  getSupabaseServerClient: () => Promise.resolve({ auth: { getUser: m.getUser } }),
+  getSupabaseServerClient: () =>
+    Promise.resolve({
+      auth: {
+        getUser: m.getUser,
+        mfa: { getAuthenticatorAssuranceLevel: m.getAal },
+      },
+    }),
+}));
+vi.mock("@cyberlearn/db", () => ({
+  banRepository: { findActive: m.findActiveBan },
+}));
+vi.mock("@/lib/rate-limit", () => ({
+  checkModuleSheetPdf: m.checkModuleSheetPdf,
 }));
 vi.mock("@/lib/sheets/load", () => ({ loadSheet: m.loadSheet }));
 vi.mock("@/lib/sheets/render", () => ({ renderSheetPdf: m.renderSheetPdf }));
@@ -32,6 +47,15 @@ const call = (search: string, slug = "linux"): Promise<Response> =>
 beforeEach(() => {
   for (const fn of Object.values(m)) fn.mockReset();
   m.getUser.mockResolvedValue({ data: { user: { id: "user-1" } } });
+  m.getAal.mockResolvedValue({ data: { currentLevel: "aal1", nextLevel: "aal1" }, error: null });
+  m.findActiveBan.mockResolvedValue(null);
+  m.checkModuleSheetPdf.mockResolvedValue({
+    success: true,
+    limit: 30,
+    remaining: 29,
+    reset: 0,
+    retryAfterSeconds: 0,
+  });
   m.renderSheetPdf.mockResolvedValue(Buffer.from("%PDF-1.4 test"));
 });
 

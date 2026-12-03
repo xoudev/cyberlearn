@@ -1,8 +1,14 @@
 import { z } from "zod";
-import { noteFolderRepository, noteRepository, type NoteSummary } from "@cyberlearn/db";
+import {
+  banRepository,
+  noteFolderRepository,
+  noteRepository,
+  type NoteSummary,
+} from "@cyberlearn/db";
 import { CATEGORY_META } from "@cyberlearn/lib/content/vocabulary";
 import { folderDescendants, folderPath, parentMap } from "@cyberlearn/lib/notes/workspace";
 import { errorMessage, logger } from "@cyberlearn/lib/logger";
+import { needsMfaStep } from "@/lib/auth/password-flow";
 import { safeFileName } from "@/lib/notes/archive";
 import { renderNotesPdf } from "@/lib/notes/render-pdf";
 import type { PdfNote } from "@/lib/pdf/notes-template";
@@ -44,6 +50,10 @@ export async function GET(request: Request): Promise<Response> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return new Response(null, { status: 401 });
+  if (needsMfaStep(await supabase.auth.mfa.getAuthenticatorAssuranceLevel())) {
+    return new Response(null, { status: 403 });
+  }
+  if (await banRepository.findActive(user.id)) return new Response(null, { status: 403 });
 
   const params = Object.fromEntries(new URL(request.url).searchParams.entries());
   const parsed = query.safeParse(params);

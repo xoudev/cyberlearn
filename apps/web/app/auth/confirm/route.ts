@@ -5,7 +5,18 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { authRedirectSchema } from "@cyberlearn/types";
 import { createSupabaseServerClient } from "@cyberlearn/db/supabase/server";
 import { resolveUserPostSignInRoute } from "@/lib/auth/password-flow";
-import { RECOVERY_GRANT_COOKIE, RECOVERY_GRANT_MAX_AGE_SECONDS } from "@/lib/auth/recovery-grant";
+import {
+  RECOVERY_GRANT_COOKIE,
+  RECOVERY_GRANT_MAX_AGE_SECONDS,
+  issueRecoveryGrant,
+} from "@/lib/auth/recovery-grant";
+
+function noStoreRedirect(url: URL): NextResponse {
+  const response = NextResponse.redirect(url);
+  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("Referrer-Policy", "no-referrer");
+  return response;
+}
 
 const EMAIL_OTP_TYPES = new Set<EmailOtpType>([
   "signup",
@@ -42,7 +53,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   // one, while a per-IP budget made a class clicking its confirmation links
   // from the school's one address lock each other out.
   if (!tokenHash || !type) {
-    return NextResponse.redirect(new URL("/login?error=missing_token", origin));
+    return noStoreRedirect(new URL("/login?error=missing_token", origin));
   }
 
   const cookieStore = await cookies();
@@ -58,25 +69,23 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     // A spent or lapsed reset link is not a sign-in link: /login says so, and
     // offers a new one.
     const code = type === "recovery" ? "recovery_expired" : "auth_failed";
-    return NextResponse.redirect(new URL(`/login?error=${code}`, origin));
+    return noStoreRedirect(new URL(`/login?error=${code}`, origin));
   }
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.redirect(new URL("/login?error=no_user", origin));
+    return noStoreRedirect(new URL("/login?error=no_user", origin));
   }
 
   // Password recovery always lands on the reset form regardless of onboarding
   // state - the recovery session only unlocks a single password update.
   if (type === "recovery") {
-    const response = NextResponse.redirect(new URL("/reset-password", origin));
-    // Marks this session as "arrived through an emailed recovery link", which
-    // is the one case where a new password may be set without knowing the old
-    // one. updatePassword requires either this grant or the current password,
-    // so a stolen session alone can no longer take over the account.
-    response.cookies.set(RECOVERY_GRANT_COOKIE, "1", {
+    const response = noStoreRedirect(new URL("/reset-password", origin));
+    // Signed, user-bound grant marking this session as opened through an emailed
+    // recovery link. updatePassword verifies the signature against user.id.
+    response.cookies.set(RECOVERY_GRANT_COOKIE, issueRecoveryGrant(user.id), {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
@@ -89,10 +98,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     const redirectTo = await resolveUserPostSignInRoute(assurance, user, requestedRoute);
-    return NextResponse.redirect(new URL(redirectTo, origin));
+    return noStoreRedirect(new URL(redirectTo, origin));
   } catch (profileError) {
     Sentry.captureException(profileError, { tags: { area: "auth.profile-sync" } });
     await supabase.auth.signOut({ scope: "local" });
-    return NextResponse.redirect(new URL("/login?error=profile_sync_failed", origin));
+    return noStoreRedirect(new URL("/login?error=profile_sync_failed", origin));
   }
 }

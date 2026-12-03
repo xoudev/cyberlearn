@@ -36,6 +36,9 @@ vi.mock("../../_components/auth-shell", () => ({
 vi.mock("../reset-password-form", () => ({ ResetPasswordForm: m.ResetPasswordForm }));
 vi.mock("../restart-recovery", () => ({ RestartRecovery: m.RestartRecovery }));
 
+vi.stubEnv("IP_SALT", "reset-password-page-test-salt-at-least-32-chars");
+
+const { issueRecoveryGrant } = await import("@/lib/auth/recovery-grant");
 const { default: ResetPasswordPage } = await import("../page");
 
 beforeEach(() => {
@@ -46,10 +49,23 @@ beforeEach(() => {
 
 describe("/reset-password", () => {
   it("shows the form while the recovery window is open", async () => {
-    m.grant = "1";
+    m.grant = issueRecoveryGrant("user-1");
     renderToStaticMarkup(await ResetPasswordPage());
     expect(m.ResetPasswordForm).toHaveBeenCalled();
     expect(m.RestartRecovery).not.toHaveBeenCalled();
+  });
+
+  it("rejects a forged or other-user recovery cookie", async () => {
+    m.grant = "1";
+    renderToStaticMarkup(await ResetPasswordPage());
+    expect(m.ResetPasswordForm).not.toHaveBeenCalled();
+    expect(m.RestartRecovery).toHaveBeenCalled();
+
+    vi.clearAllMocks();
+    m.grant = issueRecoveryGrant("other-user");
+    renderToStaticMarkup(await ResetPasswordPage());
+    expect(m.ResetPasswordForm).not.toHaveBeenCalled();
+    expect(m.RestartRecovery).toHaveBeenCalled();
   });
 
   it("says the window has closed and offers a new link once it has", async () => {

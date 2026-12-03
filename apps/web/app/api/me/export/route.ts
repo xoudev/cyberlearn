@@ -1,7 +1,7 @@
-import { buildExportPayload, prisma } from "@cyberlearn/db";
+import { auditLogRepository, buildExportPayload } from "@cyberlearn/db";
 import { errorMessage } from "@cyberlearn/lib/logger";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { checkDataExport, releaseDataExport } from "@/lib/rate-limit";
+import { checkDataExport, extractClientIp, releaseDataExport } from "@/lib/rate-limit";
 import { pseudonymize } from "@/lib/pseudonymize";
 import { requestLogger } from "@/lib/request-logger";
 
@@ -17,7 +17,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://cyberlearn.fr";
  * the team.
  */
 export async function GET(request: Request): Promise<Response> {
-  // 1. Auth - getUser() validates the JWT server-side
+  // getUser() validates the JWT server-side
   const supabase = await getSupabaseServerClient();
   const {
     data: { user },
@@ -29,7 +29,6 @@ export async function GET(request: Request): Promise<Response> {
     });
   }
 
-  // 2. Rate limit - 1 export per user per 24 hours
   const rl = await checkDataExport(user.id);
   if (!rl.success) {
     return new Response(JSON.stringify({ error: "rate_limited" }), {
@@ -41,28 +40,18 @@ export async function GET(request: Request): Promise<Response> {
     });
   }
 
-  // 3. Build export payload (all Prisma queries in parallel), then
-  // 4. AuditLog - pseudonymize IP before storage (RGPD).
-  //
-  // Both stand or fall together. An export that fails to build has delivered
-  // nothing, so the day's export is given back rather than charged: otherwise
-  // "réessaie" would meet a 24-hour refusal. The audit row is part of the
-  // export too - every download of somebody's data is recorded - so an insert
-  // that fails is handled the same way, rather than as Next's bare 500 with
-  // the day's export spent on a file that never left.
-  const forwarded = request.headers.get("x-forwarded-for");
-  const rawIp = forwarded ? (forwarded.split(",")[0]?.trim() ?? "unknown") : "unknown";
+  // Build payload and record the audit row together: if either fails, give back
+  // the daily quota so "réessaie" does not meet a 24-hour refusal.
+  const rawIp = extractClientIp(request.headers);
   let payload: Awaited<ReturnType<typeof buildExportPayload>>;
   try {
     payload = await buildExportPayload(user.id, { siteUrl: SITE_URL });
-    await prisma.auditLog.create({
-      data: {
-        actorId: user.id,
-        action: "user.data.exported",
-        targetType: "User",
-        targetId: user.id,
-        ipAddress: pseudonymize(rawIp),
-      },
+    await auditLogRepository.recordEvent({
+      actorId: user.id,
+      action: "user.data.exported",
+      targetType: "User",
+      targetId: user.id,
+      ipAddress: pseudonymize(rawIp),
     });
   } catch (err) {
     const log = await requestLogger();
@@ -74,7 +63,6 @@ export async function GET(request: Request): Promise<Response> {
     });
   }
 
-  // 5. Stream JSON response as file download
   const filename = `cyberlearn-export-${String(Date.now())}.json`;
   return new Response(JSON.stringify(payload, null, 2), {
     status: 200,

@@ -4,19 +4,19 @@ import { pseudonymize } from "./pseudonymize";
 import { errorMessage, logger } from "@cyberlearn/lib/logger";
 import { requestLogger } from "@/lib/request-logger";
 
-// ── Shared client settings ──────────────────────────────────────────────────
-
-// @upstash/redis retries five times by default, sleeping 50, 136, 369, 1004
-// and 2730ms between attempts - `Math.exp(retryCount) * 50`. An endpoint that
-// is unreachable therefore takes about 4.2 seconds to give up, and every
-// limiter in this file sits in front of something a person is waiting for.
-//
-// One retry covers a dropped packet, which is what a retry is for. It does not
-// cover an outage, and pretending otherwise is what turns a broken limiter into
-// a slow site.
+// One retry covers a dropped packet without turning a Redis outage into a 4s stall.
 const REDIS_RETRY = { retries: 1, backoff: () => 100 };
+const LIMIT_TIMEOUT_MS = 1_000;
 
-// ── Auth limiters (fail-open, one budget per action) ────────────────────────
+/** Extracts the client IP, preferring proxy-set edge headers over forgeable X-Forwarded-For. */
+export function extractClientIp(headers: Headers): string {
+  const vercelIp = headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  if (vercelIp) return vercelIp;
+  const realIp = headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return forwarded && forwarded.length > 0 ? forwarded : "unknown";
+}
 
 function buildAuthRedis(): Redis | null {
   const url = process.env.UPSTASH_REDIS_REST_URL;
@@ -28,31 +28,7 @@ function buildAuthRedis(): Redis | null {
 /** The steps a person goes through before holding a session, each with its own budget. */
 export type AuthAction = "sign-in" | "sign-up" | "resend-confirmation" | "password-reset";
 
-/**
- * What each action may do in a quarter of an hour.
- *
- * All of them used to share one budget of five per IP address, and the links
- * of the e-mails (/auth/confirm, /auth/callback) spent from it too. A class
- * signs in from the school's single public address: the sixth pupil of the
- * quarter-hour was told "Trop de tentatives", whatever they were doing and
- * however right their password.
- *
- * So two budgets per action. The one per address typed is the tight one: it
- * is what stands between a script and one account's password, or between one
- * mailbox and a flood of mail. It is keyed on the network as well, so that
- * somebody elsewhere cannot lock a learner out by failing on their address.
- * The one per network only stops a single source from spraying through many
- * accounts, and it is sized for a classroom - thirty-odd people signing up,
- * mistyping, asking for the mail again - with room to spare.
- *
- * A sign-in spends from the address budget before the password is tried,
- * whatever the answer, and in one step: a script that sends twenty attempts
- * at once gets ten through, not twenty. Read first and spent once refused, a
- * burst saw the same untouched budget on every request, and every one of its
- * passwords reached Supabase. Ten leaves room for somebody who signs in again
- * on another device. The network budget, which a whole class shares, still
- * counts only the refused passwords (`recordSignInFailure`).
- */
+/** Per-address and per-network budgets over a 15-minute sliding window. */
 export const AUTH_BUDGETS: Readonly<
   Record<AuthAction, { readonly perAddress: number; readonly perNetwork: number }>
 > = {
@@ -91,25 +67,15 @@ function buildAuthLimiters(redis: Redis): Record<AuthAction, AuthLimiters> {
 const _authRedis = buildAuthRedis();
 const authLimiters = _authRedis ? buildAuthLimiters(_authRedis) : null;
 
-// This check runs before the password is verified, so whatever it costs is
-// paid by every sign-in attempt - the refused ones as much as the accepted
-// ones. A second spent here is a second on the login screen.
-const AUTH_LIMIT_TIMEOUT_MS = 1_000;
-
-/**
- * Capped as well as retry-bounded: a request that neither resolves nor rejects
- * would hang the sign-in indefinitely, and the answer we would eventually get
- * is one we are prepared to do without.
- */
-async function withAuthTimeout<T>(work: Promise<T>): Promise<T> {
+async function withTimeout<T>(work: Promise<T>, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       work,
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
-          reject(new Error(`auth rate limit timed out after ${String(AUTH_LIMIT_TIMEOUT_MS)}ms`));
-        }, AUTH_LIMIT_TIMEOUT_MS);
+          reject(new Error(`${label} rate limit timed out after ${String(LIMIT_TIMEOUT_MS)}ms`));
+        }, LIMIT_TIMEOUT_MS);
       }),
     ]);
   } finally {
@@ -119,34 +85,19 @@ async function withAuthTimeout<T>(work: Promise<T>): Promise<T> {
 
 /** Both keys pseudonymized: neither the address nor the IP is stored as typed. */
 function authKeys(headers: Headers, email: string): { address: string; network: string } {
-  const forwarded = headers.get("x-forwarded-for");
-  const rawIp = forwarded ? (forwarded.split(",")[0]?.trim() ?? "unknown") : "unknown";
+  const rawIp = extractClientIp(headers);
   return {
     address: pseudonymize(`${rawIp}\n${email.trim().toLowerCase()}`),
     network: pseudonymize(rawIp),
   };
 }
 
-async function logFailOpen(error: unknown): Promise<void> {
-  // Still fail-open - but say so. Swallowing this in silence is how a
-  // limiter that answers nobody went unnoticed: it never blocked anyone, it
-  // never raised anything, it only made signing in slow.
+async function logFailOpen(name: string, error: unknown): Promise<void> {
   const log = await requestLogger();
-  log.error({ scope: "rate-limit", err: errorMessage(error) }, "auth check failed open");
+  log.error({ scope: "rate-limit", limiter: name, err: errorMessage(error) }, "check failed open");
 }
 
-/**
- * Whether `action` may go ahead for `email` from the network `request` comes
- * from.
- *
- * Spends one unit of both budgets, except for a sign-in, which spends from
- * the address budget and only reads the network's: the refusals are counted
- * against the network afterwards, by `recordSignInFailure`.
- *
- * Authentication must remain available when Redis is missing or temporarily
- * unreachable. The limiter is a defense-in-depth control; Supabase still
- * validates credentials and applies its own abuse protections.
- */
+/** Whether `action` may go ahead for `email` from the request's network (fail-open on Redis outage). */
 export async function allowAuthAttempt(
   action: AuthAction,
   request: { headers: Headers },
@@ -157,31 +108,27 @@ export async function allowAuthAttempt(
   try {
     const keys = authKeys(request.headers, email);
     if (action === "sign-in") {
-      // `limit` takes its unit atomically, so parallel attempts cannot all
-      // see the same remaining budget, as they did through `getRemaining`.
-      const [address, network] = await withAuthTimeout(
+      const [address, network] = await withTimeout(
         Promise.all([
           limiters.address.limit(keys.address),
           limiters.network.getRemaining(keys.network),
         ]),
+        `auth:${action}`,
       );
       return address.success && network.remaining > 0;
     }
-    const [address, network] = await withAuthTimeout(
+    const [address, network] = await withTimeout(
       Promise.all([limiters.address.limit(keys.address), limiters.network.limit(keys.network)]),
+      `auth:${action}`,
     );
     return address.success && network.success;
   } catch (error) {
-    await logFailOpen(error);
+    await logFailOpen(`auth:${action}`, error);
     return true;
   }
 }
 
-/**
- * Counts a refused password against the network it came from. The address
- * budget has already been spent, by `allowAuthAttempt`, before the password
- * was tried.
- */
+/** Counts a refused password against the network it came from. */
 export async function recordSignInFailure(
   request: { headers: Headers },
   email: string,
@@ -190,16 +137,12 @@ export async function recordSignInFailure(
   const limiters = authLimiters["sign-in"];
   try {
     const keys = authKeys(request.headers, email);
-    await withAuthTimeout(limiters.network.limit(keys.network));
+    await withTimeout(limiters.network.limit(keys.network), "auth:sign-in-failure");
   } catch (error) {
-    await logFailOpen(error);
+    await logFailOpen("auth:sign-in-failure", error);
   }
 }
 
-// ── Per-user and per-form limiters (fail-open when Redis unconfigured) ──
-
-// NODE_ENV=development → bypass (no Redis required locally).
-// Other environments: real path runs; if Redis is unconfigured, falls back to fail-open.
 const IS_DEV = process.env.NODE_ENV === "development";
 
 export interface RateLimitResult {
@@ -229,7 +172,6 @@ function getRedis(): Redis | null {
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) {
     if (!_warnedMissing) {
-      // Once per process, and about configuration rather than a request.
       logger.warn(
         { scope: "rate-limit" },
         "UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN not configured - rate limiting disabled (fail-open).",
@@ -266,76 +208,57 @@ function toResult(r: {
   };
 }
 
-/** 3 contact form submissions per IP per 10 minutes. */
-export async function checkContactForm(rawIp: string): Promise<RateLimitResult> {
+type WindowDuration = Parameters<typeof Ratelimit.slidingWindow>[1];
+
+/** Runs a sliding-window limiter with timeout and fail-open error logging. */
+async function runSlidingLimiter(
+  name: string,
+  tokens: number,
+  window: WindowDuration,
+  key: string,
+): Promise<RateLimitResult> {
   if (IS_DEV) return PASS_THROUGH;
   const limiter = getLimiter(
-    "contact",
+    name,
     (r) =>
       new Ratelimit({
         redis: r,
-        limiter: Ratelimit.slidingWindow(3, "10 m"),
-        prefix: "rl:contact",
+        limiter: Ratelimit.slidingWindow(tokens, window),
+        prefix: `rl:${name}`,
       }),
   );
   if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(pseudonymize(rawIp)));
+  try {
+    return toResult(await withTimeout(limiter.limit(key), name));
+  } catch (error) {
+    await logFailOpen(name, error);
+    return PASS_THROUGH;
+  }
+}
+
+/** 3 contact form submissions per IP per 10 minutes. */
+export async function checkContactForm(rawIp: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("contact", 3, "10 m", pseudonymize(rawIp));
 }
 
 /** 5 Q&A posts (questions or answers) per user per minute. */
-export async function checkQaSubmission(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = getLimiter(
-    "qa",
-    (r) => new Ratelimit({ redis: r, limiter: Ratelimit.slidingWindow(5, "1 m"), prefix: "rl:qa" }),
-  );
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+export function checkQaSubmission(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("qa", 5, "1 m", userId);
 }
 
-/**
- * 30 writes per user per hour that each land in somebody else's notifications:
- * friend requests, note shares, replies on a support ticket. One budget for
- * all of them, like the forum and the lesson Q&A share theirs - somebody
- * flooding other people does not care which button they use.
- */
-export async function checkNotifyingWrite(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = getLimiter(
-    "notify",
-    (r) =>
-      new Ratelimit({ redis: r, limiter: Ratelimit.slidingWindow(30, "1 h"), prefix: "rl:notify" }),
-  );
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+/** 30 writes per user per hour that notify another learner (friends, note shares, ticket replies). */
+export function checkNotifyingWrite(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("notify", 30, "1 h", userId);
 }
 
-/**
- * 10 tournament flags per user per minute. A tournament has no cap on
- * attempts, unlike a challenge of the catalogue: this is what stands between a
- * player and a script trying flags, while leaving room for a typo or two.
- */
-export async function checkFlagSubmission(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = getLimiter(
-    "flag",
-    (r) =>
-      new Ratelimit({ redis: r, limiter: Ratelimit.slidingWindow(10, "1 m"), prefix: "rl:flag" }),
-  );
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+/** 10 tournament flags per user per minute. */
+export function checkFlagSubmission(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("flag", 10, "1 m", userId);
 }
 
 /** 20 hint reveals per user per hour. */
-export async function checkHintReveal(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = getLimiter(
-    "hint",
-    (r) =>
-      new Ratelimit({ redis: r, limiter: Ratelimit.slidingWindow(20, "1 h"), prefix: "rl:hint" }),
-  );
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+export function checkHintReveal(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("hint", 20, "1 h", userId);
 }
 
 function dataExportLimiter(): Ratelimit | null {
@@ -351,27 +274,17 @@ function dataExportLimiter(): Ratelimit | null {
 }
 
 /** 1 data export per user per 24 hours. */
-export async function checkDataExport(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = dataExportLimiter();
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+export function checkDataExport(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("export", 1, "24 h", userId);
 }
 
-/**
- * Gives back the export a failed attempt used up. The budget is taken before
- * the export is built, so that a flood of requests is turned away before it
- * costs a query; an export that then fails to build has delivered nothing, and
- * charging for it locked the account holder out of their data for a day.
- *
- * Never throws: it runs on a path that is already answering with an error.
- */
+/** Gives back the export a failed attempt used up. Never throws. */
 export async function releaseDataExport(userId: string): Promise<void> {
   if (IS_DEV) return;
   const limiter = dataExportLimiter();
   if (!limiter) return;
   try {
-    await limiter.resetUsedTokens(userId);
+    await withTimeout(limiter.resetUsedTokens(userId), "export:release");
   } catch (error) {
     const log = await requestLogger();
     log.error({ scope: "rate-limit", err: errorMessage(error) }, "export budget not released");
@@ -379,198 +292,76 @@ export async function releaseDataExport(userId: string): Promise<void> {
 }
 
 /** 3 deletion requests per user per 24 hours. */
-export async function checkAccountDeletionRequest(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = getLimiter(
-    "deletion",
-    (r) =>
-      new Ratelimit({
-        redis: r,
-        limiter: Ratelimit.slidingWindow(3, "24 h"),
-        prefix: "rl:deletion",
-      }),
-  );
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+export function checkAccountDeletionRequest(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("deletion", 3, "24 h", userId);
 }
 
-/** 5 "close my other sessions" per user per 15 minutes: each one is a call to the auth server. */
-export async function checkSessionsSignOut(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = getLimiter(
-    "sessions:sign-out",
-    (r) =>
-      new Ratelimit({
-        redis: r,
-        limiter: Ratelimit.slidingWindow(5, "15 m"),
-        prefix: "rl:sessions:sign-out",
-      }),
-  );
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+/** 5 "close my other sessions" per user per 15 minutes. */
+export function checkSessionsSignOut(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("sessions:sign-out", 5, "15 m", userId);
 }
 
 /** 5 password-change attempts per user per 15 minutes. */
-export async function checkPasswordChange(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = getLimiter(
-    "password:change",
-    (r) =>
-      new Ratelimit({
-        redis: r,
-        limiter: Ratelimit.slidingWindow(5, "15 m"),
-        prefix: "rl:password:change",
-      }),
-  );
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+export function checkPasswordChange(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("password:change", 5, "15 m", userId);
 }
 
-/** 20 class exports per teacher per hour: a file of a whole class's progress, not a page to reload. */
-export async function checkClassExport(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = getLimiter(
-    "class:export",
-    (r) =>
-      new Ratelimit({
-        redis: r,
-        limiter: Ratelimit.slidingWindow(20, "1 h"),
-        prefix: "rl:class:export",
-      }),
-  );
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+/** 20 class exports per teacher per hour. */
+export function checkClassExport(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("class:export", 20, "1 h", userId);
 }
 
-/**
- * 30 private messages per user per minute: a conversation goes fast, a flood
- * goes faster.
- */
-export async function checkMessageSend(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = getLimiter(
-    "messages:send",
-    (r) =>
-      new Ratelimit({
-        redis: r,
-        limiter: Ratelimit.slidingWindow(30, "1 m"),
-        prefix: "rl:messages:send",
-      }),
-  );
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+/** 30 private messages per user per minute. */
+export function checkMessageSend(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("messages:send", 30, "1 m", userId);
 }
 
-/**
- * 10 message requests per user per hour: a first message to somebody who is
- * not a friend lands in their requests, and writing to strangers by the dozen
- * is what a spammer does.
- */
-export async function checkMessageRequest(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = getLimiter(
-    "messages:request",
-    (r) =>
-      new Ratelimit({
-        redis: r,
-        limiter: Ratelimit.slidingWindow(10, "1 h"),
-        prefix: "rl:messages:request",
-      }),
-  );
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+/** 10 message requests per user per hour. */
+export function checkMessageRequest(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("messages:request", 10, "1 h", userId);
 }
 
-/**
- * 10 note imports per user per hour, counted on an import's first batch: an
- * import writes up to 500 notes, a library's worth, not a gesture repeated.
- */
-export async function checkNoteImport(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = getLimiter(
-    "notes:import",
-    (r) =>
-      new Ratelimit({
-        redis: r,
-        limiter: Ratelimit.slidingWindow(10, "1 h"),
-        prefix: "rl:notes:import",
-      }),
-  );
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+/** 10 note imports per user per hour (first batch). */
+export function checkNoteImport(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("notes:import", 10, "1 h", userId);
 }
 
-/**
- * 30 note PDFs per user per hour: each is rendered on the server, a whole
- * library at the most, which is real work for a request.
- */
-export async function checkNotePdf(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = getLimiter(
-    "notes:pdf",
-    (r) =>
-      new Ratelimit({
-        redis: r,
-        limiter: Ratelimit.slidingWindow(30, "1 h"),
-        prefix: "rl:notes:pdf",
-      }),
-  );
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+/** 60 note import batches per user per hour (unconditional across every batch). */
+export function checkNoteImportBatch(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("notes:import:batch", 60, "1 h", userId);
 }
 
-/**
- * 30 lessons finished per user per hour.
- *
- * A lesson is ten minutes of reading at the least, and its XP feeds the
- * rankings, the leagues and the weekly quests: a script holding a session
- * finished a whole path in a second and led the week. Thirty an hour is past
- * what anybody reads, a quick review of lessons already known included, and
- * far below what a script is after.
- */
-export async function checkLessonCompletion(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = getLimiter(
-    "lesson:complete",
-    (r) =>
-      new Ratelimit({
-        redis: r,
-        limiter: Ratelimit.slidingWindow(30, "1 h"),
-        prefix: "rl:lesson:complete",
-      }),
-  );
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+/** 30 note PDFs per user per hour. */
+export function checkNotePdf(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("notes:pdf", 30, "1 h", userId);
 }
 
-/** 10 quiz starts per user per hour (anti re-roll of the question draw). */
-export async function checkQuizStart(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = getLimiter(
-    "quiz:start",
-    (r) =>
-      new Ratelimit({
-        redis: r,
-        limiter: Ratelimit.slidingWindow(10, "1 h"),
-        prefix: "rl:quiz:start",
-      }),
-  );
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+/** 30 module revision sheet PDFs per user per hour. */
+export function checkModuleSheetPdf(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("sheet:pdf", 30, "1 h", userId);
 }
 
-/** 20 quiz submissions per user per hour (anti submit spam). */
-export async function checkQuizSubmit(userId: string): Promise<RateLimitResult> {
-  if (IS_DEV) return PASS_THROUGH;
-  const limiter = getLimiter(
-    "quiz:submit",
-    (r) =>
-      new Ratelimit({
-        redis: r,
-        limiter: Ratelimit.slidingWindow(20, "1 h"),
-        prefix: "rl:quiz:submit",
-      }),
-  );
-  if (!limiter) return PASS_THROUGH;
-  return toResult(await limiter.limit(userId));
+/** 30 certificate downloads per user per hour. */
+export function checkCertificateDownload(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("certificate:download", 30, "1 h", userId);
+}
+
+/** 120 global search queries per user per minute. */
+export function checkSearch(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("search", 120, "1 m", userId);
+}
+
+/** 30 lessons finished per user per hour. */
+export function checkLessonCompletion(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("lesson:complete", 30, "1 h", userId);
+}
+
+/** 10 quiz starts per user per hour. */
+export function checkQuizStart(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("quiz:start", 10, "1 h", userId);
+}
+
+/** 20 quiz submissions per user per hour. */
+export function checkQuizSubmit(userId: string): Promise<RateLimitResult> {
+  return runSlidingLimiter("quiz:submit", 20, "1 h", userId);
 }

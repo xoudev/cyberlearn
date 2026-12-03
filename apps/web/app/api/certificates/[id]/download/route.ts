@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@cyberlearn/db";
+import { banRepository, certificateRepository } from "@cyberlearn/db";
 import { createSupabaseAdminClient } from "@cyberlearn/db/supabase/admin";
+import { needsMfaStep } from "@/lib/auth/password-flow";
 import { certificateFilename } from "@/lib/certificates/filename";
+import { checkCertificateDownload } from "@/lib/rate-limit";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 import { requestLogger } from "@/lib/request-logger";
@@ -25,12 +27,21 @@ export async function GET(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return new Response(null, { status: 404 });
+  if (needsMfaStep(await supabase.auth.mfa.getAuthenticatorAssuranceLevel())) {
+    return new Response(null, { status: 404 });
+  }
+  if (await banRepository.findActive(user.id)) return new Response(null, { status: 404 });
+
+  const limit = await checkCertificateDownload(user.id);
+  if (!limit.success) {
+    return new Response(null, {
+      status: 429,
+      headers: { "Retry-After": String(limit.retryAfterSeconds) },
+    });
+  }
 
   // Ownership + revocation checked in a single query - no sequential disclosure
-  const cert = await prisma.certificate.findFirst({
-    where: { id, userId: user.id, revokedAt: null },
-    select: { pdfStorageKey: true, path: { select: { title: true } } },
-  });
+  const cert = await certificateRepository.findDownloadable(id, user.id);
 
   if (!cert || cert.pdfStorageKey === "pending") {
     const log = await requestLogger();
@@ -57,5 +68,8 @@ export async function GET(
     return new Response(null, { status: 500 });
   }
 
-  return NextResponse.redirect(data.signedUrl);
+  const redirect = NextResponse.redirect(data.signedUrl);
+  redirect.headers.set("Cache-Control", "private, no-store");
+  redirect.headers.set("Referrer-Policy", "no-referrer");
+  return redirect;
 }

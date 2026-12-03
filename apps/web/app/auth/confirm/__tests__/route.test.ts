@@ -93,9 +93,13 @@ describe("/auth/confirm", () => {
     }
   });
 
-  it("opens the reset form with its grant after a recovery link", async () => {
+  it("opens the reset form with its signed grant after a recovery link", async () => {
     const response = await open("token_hash=abc&type=recovery");
     expect(landing(response)).toBe("/reset-password");
-    expect(response.headers.get("set-cookie")).toContain("cl-pwd-recovery=1");
+    const cookie = response.headers.get("set-cookie") ?? "";
+    expect(cookie).toMatch(/cl-pwd-recovery=user-1\.\d+\.[A-Za-z0-9_-]+/);
+    expect(cookie).not.toContain("cl-pwd-recovery=1;");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
   });
 });

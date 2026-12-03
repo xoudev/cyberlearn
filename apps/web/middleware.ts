@@ -102,27 +102,24 @@ function buildSecurityHeaders(nonce: string, pathname: string): Record<string, s
     connect: isVercelPreview ? " https://vercel.live wss://*.pusher.com" : "",
   };
 
+  const configuredSupabase = parseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const supabaseHttp = configuredSupabase ? configuredSupabase.origin : "https://*.supabase.co";
+  const supabaseWs = configuredSupabase
+    ? `${configuredSupabase.protocol === "https:" ? "wss:" : "ws:"}//${configuredSupabase.host}`
+    : "wss://*.supabase.co";
+
   return {
     "Content-Security-Policy": [
       "default-src 'self'",
-      // Dev: unsafe-eval (HMR) + unsafe-inline; Prod: nonce + strict-dynamic
-      // strict-dynamic allows scripts transitively loaded by nonce-trusted scripts
-      // (Next.js chunk loading, Monaco dynamic imports, etc.)
-      // 'wasm-unsafe-eval' required for Pyodide WebAssembly compilation
-      // (cdn.jsdelivr.net Monaco loader + local /runtimes/pyodide/* WASM).
       isDev
         ? `script-src 'self' 'unsafe-eval' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net${turnstile ? ` ${TURNSTILE_ORIGIN}` : ""}${vercelLive.script}`
         : `script-src 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${vercelLive.script}`,
-      // unsafe-inline required for Tailwind v4 JIT; cdn.jsdelivr.net for Monaco CSS
       `style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net${vercelLive.style}`,
-      // blob: for the in-browser avatar cropper preview (URL.createObjectURL of
-      // the selected file before it is uploaded).
-      `img-src 'self' data: blob: https://*.supabase.co https://avatars.githubusercontent.com${vercelLive.img}`,
+      `img-src 'self' data: blob: ${supabaseHttp} https://avatars.githubusercontent.com${vercelLive.img}`,
       `font-src 'self' data:${vercelLive.font}`,
-      // blob: for Monaco worker creation; cdn.jsdelivr.net for Pyodide + Monaco loader
       isDev
-        ? `connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:* http://localhost:* https://cdn.jsdelivr.net https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io${vercelLive.connect}`
-        : `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io${vercelLive.connect}`,
+        ? `connect-src 'self' ${supabaseHttp} ${supabaseWs} ws://localhost:* http://localhost:* https://cdn.jsdelivr.net https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io${vercelLive.connect}`
+        : `connect-src 'self' ${supabaseHttp} ${supabaseWs} https://cdn.jsdelivr.net https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io${vercelLive.connect}`,
       // No frame-src by default: default-src 'self' applies, nothing else may
       // be framed. Previews need the vercel.live feedback iframe, and the two
       // forms with the anti-robot check need Cloudflare's.
@@ -400,8 +397,15 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  // If env vars aren't set yet (local dev without .env.local), skip auth checks
+  // Fail closed on protected routes in production when Supabase env vars are missing.
   if (!supabaseUrl || !supabaseAnonKey) {
+    if (!isDev && isProtectedRoute(pathname)) {
+      const loginUrl = new URL("/login?error=auth_unavailable", request.url);
+      const closed = NextResponse.redirect(loginUrl);
+      applySecurityHeaders(closed, nonce, pathname);
+      closed.headers.set(REQUEST_ID_HEADER, requestId);
+      return closed;
+    }
     const res = NextResponse.next({ request: { headers: requestHeaders } });
     applySecurityHeaders(res, nonce, pathname);
     res.headers.set(REQUEST_ID_HEADER, requestId);

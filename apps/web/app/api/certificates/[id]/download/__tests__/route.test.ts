@@ -9,8 +9,31 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const getUser = vi.fn<() => Promise<{ data: { user: { id: string } | null } }>>();
-const findFirst =
-  vi.fn<(args: unknown) => Promise<{ pdfStorageKey: string; path: { title: string } } | null>>();
+const getAal =
+  vi.fn<
+    () => Promise<{
+      data: { currentLevel: string | null; nextLevel: string | null } | null;
+      error?: unknown;
+    }>
+  >();
+const findActiveBan = vi.fn<(userId: string) => Promise<unknown>>();
+const checkCertificateDownload =
+  vi.fn<
+    (userId: string) => Promise<{
+      success: boolean;
+      limit: number;
+      remaining: number;
+      reset: number;
+      retryAfterSeconds: number;
+    }>
+  >();
+const findDownloadable =
+  vi.fn<
+    (
+      id: string,
+      userId: string,
+    ) => Promise<{ pdfStorageKey: string; path: { title: string } } | null>
+  >();
 const createSignedUrl =
   vi.fn<
     (
@@ -21,10 +44,22 @@ const createSignedUrl =
   >();
 
 vi.mock("@/lib/supabase/server", () => ({
-  getSupabaseServerClient: () => Promise.resolve({ auth: { getUser: () => getUser() } }),
+  getSupabaseServerClient: () =>
+    Promise.resolve({
+      auth: {
+        getUser: () => getUser(),
+        mfa: { getAuthenticatorAssuranceLevel: () => getAal() },
+      },
+    }),
 }));
 vi.mock("@cyberlearn/db", () => ({
-  prisma: { certificate: { findFirst: (a: unknown) => findFirst(a) } },
+  banRepository: { findActive: (userId: string) => findActiveBan(userId) },
+  certificateRepository: {
+    findDownloadable: (id: string, userId: string) => findDownloadable(id, userId),
+  },
+}));
+vi.mock("@/lib/rate-limit", () => ({
+  checkCertificateDownload: (userId: string) => checkCertificateDownload(userId),
 }));
 vi.mock("@cyberlearn/db/supabase/admin", () => ({
   createSupabaseAdminClient: () => ({
@@ -52,10 +87,22 @@ function download(id: string): Promise<Response> {
 
 beforeEach(() => {
   getUser.mockReset();
-  findFirst.mockReset();
+  getAal.mockReset();
+  findActiveBan.mockReset();
+  checkCertificateDownload.mockReset();
+  findDownloadable.mockReset();
   createSignedUrl.mockReset();
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
-  findFirst.mockResolvedValue({ pdfStorageKey: "u1/c.pdf", path: { title: "Réseaux" } });
+  getAal.mockResolvedValue({ data: { currentLevel: "aal1", nextLevel: "aal1" }, error: null });
+  findActiveBan.mockResolvedValue(null);
+  checkCertificateDownload.mockResolvedValue({
+    success: true,
+    limit: 30,
+    remaining: 29,
+    reset: 0,
+    retryAfterSeconds: 0,
+  });
+  findDownloadable.mockResolvedValue({ pdfStorageKey: "u1/c.pdf", path: { title: "Réseaux" } });
   createSignedUrl.mockResolvedValue({
     data: { signedUrl: "https://storage.example/signed" },
     error: null,
@@ -66,7 +113,7 @@ describe("the certificate download", () => {
   it("answers a malformed id with a 404, without a query", async () => {
     const res = await download("pas-un-uuid");
     expect(res.status).toBe(404);
-    expect(findFirst).not.toHaveBeenCalled();
+    expect(findDownloadable).not.toHaveBeenCalled();
   });
 
   it("names the file after the path, accents taken off rather than dropped", async () => {
@@ -78,11 +125,9 @@ describe("the certificate download", () => {
   });
 
   it("still answers someone else's certificate with a 404", async () => {
-    findFirst.mockResolvedValue(null);
+    findDownloadable.mockResolvedValue(null);
     const res = await download(CERT_ID);
     expect(res.status).toBe(404);
-    expect(findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: CERT_ID, userId: "u1", revokedAt: null } }),
-    );
+    expect(findDownloadable).toHaveBeenCalledWith(CERT_ID, "u1");
   });
 });
