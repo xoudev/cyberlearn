@@ -112,6 +112,7 @@ export function parseLessonBlocks(mdx: string): ParsedBlocks {
   let root: Positioned;
   let protectedRoot: Positioned;
   try {
+    // SAFETY: unified/remark-mdx returns a unist Root node whose runtime shape satisfies Positioned.
     root = processor.parse(mdx) as unknown as Positioned;
     protectedRoot = processor.parse(protectPropIndentation(mdx)) as unknown as Positioned;
   } catch (error) {

@@ -48,14 +48,17 @@ export function readQuizElements(mdx: string): RawQuiz[] {
   const body = stripFrontmatter(mdx);
   // The lines the frontmatter took, so a quiz's line is the one in `mdx`.
   const skipped = mdx.slice(0, mdx.length - body.length).split("\n").length - 1;
+  // SAFETY: unified/remark-mdx returns a unist Root node compatible with MdNode.
   const tree = processor.parse(body) as unknown as MdNode;
   const found: RawQuiz[] = [];
   const visit = (node: unknown): void => {
     if (typeof node !== "object" || node === null) return;
+    // SAFETY: narrowed to non-null object above; MdNode fields are all optional.
     const n = node as MdNode;
     if ((n.type === "mdxJsxFlowElement" || n.type === "mdxJsxTextElement") && n.name === "Quiz") {
       const attrs: Record<string, unknown> = {};
       for (const a of n.attributes ?? []) {
+        // SAFETY: MDX JSX attribute entries are objects with optional type/name fields.
         const attr = a as { type?: string; name?: string };
         if (attr.type === "mdxJsxAttribute" && typeof attr.name === "string") {
           attrs[attr.name] = attributeValue(a);
