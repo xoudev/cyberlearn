@@ -2,6 +2,7 @@
 
 import React, { useActionState, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import type { ClassLessonDropoffSummary } from "@cyberlearn/lib/quiz/dropoff";
 import { filterAssignable } from "@/lib/classes/assignable";
 import {
   assignLessonAction,
@@ -39,6 +40,7 @@ export interface ClassWorkItem {
   overdue: boolean;
   doneCount: number;
   totalCount: number;
+  dropoff?: ClassLessonDropoffSummary | undefined;
 }
 
 const MARK = { done: "✓", late: "!", todo: "○" } as const;
@@ -113,6 +115,27 @@ export function ClassWork({
                   {item.dueLabel !== null &&
                     ` · ${item.overdue ? "échue le" : "avant le"} ${item.dueLabel}`}
                 </span>
+                {item.dropoff &&
+                (item.dropoff.stalled > 0 || item.dropoff.quizSuccessPct !== null) ? (
+                  <span className="cls-work__dropoff">
+                    {item.dropoff.stalled > 0 ? (
+                      <span className="cls-work__dropoff-warn">
+                        {item.dropoff.stalled} bloqué{item.dropoff.stalled > 1 ? "s" : ""} (&gt; 7
+                        j)
+                      </span>
+                    ) : null}
+                    {item.dropoff.quizSuccessPct !== null ? (
+                      <span>Quiz classe : {item.dropoff.quizSuccessPct} %</span>
+                    ) : null}
+                    {item.dropoff.hardestQuiz !== null ? (
+                      <span className="cls-work__dropoff-quiz">
+                        Point de blocage : Quiz #{item.dropoff.hardestQuiz.position} (
+                        {item.dropoff.hardestQuiz.successPct} %) ·{" "}
+                        {item.dropoff.hardestQuiz.question}
+                      </span>
+                    ) : null}
+                  </span>
+                ) : null}
               </span>
               <button
                 type="button"

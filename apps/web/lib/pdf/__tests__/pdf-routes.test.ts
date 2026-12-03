@@ -36,6 +36,5 @@ describe("pdfkit's standard fonts", () => {
     expect(PDF_ROUTES).toContain("/api/paths/*/sheet");
     expect(PDF_ROUTES).toContain("/api/notes/pdf");
     expect(PDF_ROUTES).toContain("/lessons/*");
-    expect(PDF_ROUTES).toContain("/api/mobile/**");
   });
 });

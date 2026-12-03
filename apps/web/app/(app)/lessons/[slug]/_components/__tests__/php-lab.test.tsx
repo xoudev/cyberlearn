@@ -87,7 +87,10 @@ const PROPS = {
   hints: ["Cherchez où $q est écrit."],
 };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
 async function send(address: string): Promise<void> {
   fireEvent.change(screen.getByLabelText("Adresse de la requête"), { target: { value: address } });

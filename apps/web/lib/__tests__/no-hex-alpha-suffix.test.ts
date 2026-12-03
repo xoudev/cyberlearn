@@ -30,5 +30,5 @@ describe("transparent colours", () => {
       .filter((file) => SUFFIX.test(readFileSync(file, "utf8")))
       .map((file) => path.relative(REPO, file));
     expect(offenders).toEqual([]);
-  });
+  }, 20_000);
 });

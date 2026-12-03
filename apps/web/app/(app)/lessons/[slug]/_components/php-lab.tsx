@@ -3,6 +3,7 @@
 import { ACCENT, AMBER, MONO, RED } from "@cyberlearn/ui";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { parsePhpLab, type PhpRequestInput, phpLabFiles } from "@cyberlearn/types";
+import { useCodeDraft } from "@/lib/lessons/code-draft";
 import { describeFinding } from "@/lib/php/executable";
 import {
   checkExpectation,
@@ -57,7 +58,16 @@ export function PhpLab(
   const { createWorker, ...raw } = props;
   const parsed = parsePhpLab(raw);
   const first = parsed.ok ? parsed.value.requests?.[0] : undefined;
-  const [code, setCode] = useState(parsed.ok ? parsed.value.code : "");
+  const starterCode = parsed.ok ? parsed.value.code : "";
+  const draftId = parsed.ok
+    ? `php:${parsed.value.file}:${parsed.value.title ?? ""}`
+    : "php:invalid";
+  const {
+    code,
+    setCode,
+    reset: resetCode,
+    restored: draftRestored,
+  } = useCodeDraft(draftId, starterCode);
   const [openFile, setOpenFile] = useState<string | null>(null);
   const [method, setMethod] = useState<"GET" | "POST">(first?.method ?? "GET");
   const [url, setUrl] = useState(first?.url ?? (parsed.ok ? `/${parsed.value.file}` : "/"));
@@ -176,18 +186,38 @@ export function PhpLab(
             {lab.title}
           </span>
         ) : null}
-        <button
-          type="button"
-          onClick={() => {
-            setCode(lab.code);
-            setVerification(null);
+        <div
+          style={{
+            marginLeft: "auto",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 10,
+            flexWrap: "wrap",
           }}
-          disabled={code === lab.code}
-          className="btn btn--ghost btn--sm"
-          style={{ marginLeft: "auto" }}
         >
-          Remettre le code d&apos;origine
-        </button>
+          {draftRestored ? (
+            <span
+              style={{
+                fontFamily: MONO,
+                fontSize: LAB_LABEL_SIZE,
+                color: "var(--color-text-muted)",
+              }}
+            >
+              Brouillon retrouvé
+            </span>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => {
+              resetCode();
+              setVerification(null);
+            }}
+            disabled={code === lab.code}
+            className="btn btn--ghost btn--sm"
+          >
+            Remettre le code d&apos;origine
+          </button>
+        </div>
       </header>
 
       <div style={{ padding: "12px 16px", ...labStack(14) }}>

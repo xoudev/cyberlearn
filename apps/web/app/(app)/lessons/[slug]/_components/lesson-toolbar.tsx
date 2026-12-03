@@ -4,10 +4,13 @@
 // plan and the notes, and folds the app's sidebar (useSidebar), all of which
 // is state held in the browser.
 
-import React, { type ReactNode, useState } from "react";
+import React, { type ReactNode, useCallback, useEffect, useState } from "react";
 import { SideDrawer } from "@cyberlearn/ui";
+import { toast } from "sonner";
 import { useSidebar } from "@/components/ui/sidebar";
+import { isEditableTarget, openShortcutsModal } from "@/components/keyboard-shortcuts-modal";
 import { LESSON_TOOLBAR_HEIGHT, NAVBAR_HEIGHT } from "@/lib/chrome";
+import { sectionShareUrl, useReadingComfort } from "@/lib/lessons/reading-comfort";
 import { AddToNotes, quoteMarkdown } from "./add-to-notes";
 import { NoteDrawer } from "./note-drawer";
 
@@ -97,6 +100,9 @@ const ICONS = {
   notes: "M3 2h7l3 3v9H3zM6 7h4M6 10h4",
   focus: "M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4",
   lock: "M4.5 7.5h7v6h-7zM6 7.5V5a2 2 0 0 1 4 0v2.5",
+  comfort:
+    "M2.5 13L6 3.5h1L10.5 13M3.6 10h5.8M11.5 7.5c2 0 2.5 1 2.5 2.5V13h-3a1.5 1.5 0 0 1 0-3h3",
+  link: "M6.5 9.5l3-3M5 11l-1.5 1.5a2.1 2.1 0 0 1-3-3L2 8M11 5l1.5-1.5a2.1 2.1 0 0 1 3 3L14 8",
 } as const;
 
 interface LessonToolbarProps extends SectionProgress {
@@ -157,8 +163,10 @@ export function LessonToolbar({
 }: LessonToolbarProps): React.ReactElement {
   const [planOpen, setPlanOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [comfortOpen, setComfortOpen] = useState(false);
   const [quote, setQuote] = useState<{ id: number; markdown: string } | null>(null);
   const { open: sidebarOpen, setOpen: setSidebarOpen } = useSidebar();
+  const { comfort, update: updateComfort, reset: resetComfort, isDefault } = useReadingComfort();
 
   const isLastStep = currentStep === totalSteps - 1;
   // Nothing to finish in a preview: the last section ends the reading.
@@ -166,7 +174,59 @@ export function LessonToolbar({
   const nextDisabled = isPending || !canAdvance || (isLastStep && !finishing);
   const pendingNotice = !canAdvance && pendingCount > 0 ? pendingMessage(pendingCount) : undefined;
   const sectionName = sections[currentStep]?.text ?? "";
+  const sectionId = sections[currentStep]?.id ?? "";
   const progressState = { currentStep, doneSteps, furthestStep, isCompleted, reviewing };
+
+  const copySectionLink = useCallback((stepIndex: number, id: string, label: string): void => {
+    const url = sectionShareUrl(window.location.origin, window.location.pathname, stepIndex, id);
+    try {
+      void navigator.clipboard.writeText(url).then(
+        () => {
+          toast.success(label ? `Lien copié : ${label}` : "Lien de la section copié.");
+        },
+        () => {
+          toast.error("Impossible de copier le lien.");
+        },
+      );
+    } catch {
+      toast.error("Copie impossible dans ce navigateur.");
+    }
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented || isEditableTarget(e.target)) return;
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.key === "ArrowLeft" && currentStep > 0) {
+          e.preventDefault();
+          onPrev();
+          return;
+        }
+        if (e.key === "ArrowRight" && !nextDisabled) {
+          e.preventDefault();
+          onNext();
+          return;
+        }
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      const key = e.key.toLowerCase();
+      if (key === "n") {
+        e.preventDefault();
+        setNotesOpen((v) => !v);
+      } else if (key === "p") {
+        e.preventDefault();
+        setPlanOpen((v) => !v);
+      } else if (key === "f") {
+        e.preventDefault();
+        setSidebarOpen(!sidebarOpen);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [currentStep, nextDisabled, onNext, onPrev, setSidebarOpen, sidebarOpen]);
 
   return (
     <>
@@ -277,6 +337,20 @@ export function LessonToolbar({
             <Icon d={ICONS.notes} />
             <span className="lesson-toolbar__label">Notes</span>
           </button>
+          <button
+            type="button"
+            className="lesson-toolbar__btn lesson-toolbar__tool"
+            onClick={() => {
+              setComfortOpen((v) => !v);
+            }}
+            aria-haspopup="dialog"
+            aria-expanded={comfortOpen}
+            aria-label="Confort de lecture"
+            title="Taille du texte, interligne et lien de section"
+          >
+            <Icon d={ICONS.comfort} />
+            <span className="lesson-toolbar__label">Lecture</span>
+          </button>
           {/* Folds the sidebar beside the page. Below 1024px the sidebar is a
               drawer over the page already, and the button is not drawn. */}
           <button
@@ -318,7 +392,7 @@ export function LessonToolbar({
                 const open = current || canOpenSection(i, progressState);
                 return (
                   // SAFETY: index key is stable - sections don't reorder after page load
-                  <li key={i}>
+                  <li key={i} className="lesson-plan__row">
                     <button
                       type="button"
                       className="lesson-plan__item"
@@ -343,12 +417,149 @@ export function LessonToolbar({
                         <span className="sr-only">, {STATE_WORDS[state]}</span>
                       </span>
                     </button>
+                    {open ? (
+                      <button
+                        type="button"
+                        className="lesson-plan__copy"
+                        aria-label={`Copier le lien de la section ${pad(i + 1)}`}
+                        title={`Copier le lien vers ${section.text}`}
+                        onClick={() => {
+                          copySectionLink(i, section.id, section.text);
+                        }}
+                      >
+                        <Icon d={ICONS.link} />
+                      </button>
+                    ) : null}
                   </li>
                 );
               })}
             </ol>
           </nav>
           {planExtra}
+        </div>
+      </SideDrawer>
+
+      <SideDrawer
+        open={comfortOpen}
+        onClose={() => {
+          setComfortOpen(false);
+        }}
+        title="Confort de lecture"
+        meta="Mémorisé sur cet appareil"
+        closeLabel="Fermer les réglages de lecture"
+        className="lesson-tools"
+        width={360}
+      >
+        <div className="lesson-comfort">
+          <div className="lesson-comfort__group">
+            <span className="lesson-comfort__label">Taille du texte</span>
+            <div className="lesson-comfort__choices" role="group" aria-label="Taille du texte">
+              {(
+                [
+                  ["sm", "Compact (S)"],
+                  ["md", "Standard (M)"],
+                  ["lg", "Grand (L)"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="lesson-comfort__btn"
+                  aria-pressed={comfort.size === value}
+                  onClick={() => {
+                    updateComfort({ size: value });
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="lesson-comfort__group">
+            <span className="lesson-comfort__label">Interligne</span>
+            <div
+              className="lesson-comfort__choices lesson-comfort__choices--two"
+              role="group"
+              aria-label="Interligne"
+            >
+              {(
+                [
+                  ["normal", "Normal"],
+                  ["relaxed", "Aéré"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="lesson-comfort__btn"
+                  aria-pressed={comfort.spacing === value}
+                  onClick={() => {
+                    updateComfort({ spacing: value });
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="lesson-comfort__group">
+            <span className="lesson-comfort__label">Police du texte</span>
+            <div
+              className="lesson-comfort__choices lesson-comfort__choices--two"
+              role="group"
+              aria-label="Police du texte"
+            >
+              <button
+                type="button"
+                className="lesson-comfort__btn"
+                aria-pressed={!comfort.readableFont}
+                onClick={() => {
+                  updateComfort({ readableFont: false });
+                }}
+              >
+                Standard
+              </button>
+              <button
+                type="button"
+                className="lesson-comfort__btn"
+                aria-pressed={comfort.readableFont}
+                onClick={() => {
+                  updateComfort({ readableFont: true });
+                }}
+              >
+                Haute lisibilité
+              </button>
+            </div>
+          </div>
+
+          <div className="lesson-comfort__actions">
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => {
+                copySectionLink(currentStep, sectionId, sectionName);
+              }}
+            >
+              Copier le lien de cette section
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => {
+                setComfortOpen(false);
+                openShortcutsModal();
+              }}
+            >
+              Raccourcis clavier (?)
+            </button>
+            {!isDefault ? (
+              <button type="button" className="btn btn--ghost btn--sm" onClick={resetComfort}>
+                Réinitialiser l&apos;affichage
+              </button>
+            ) : null}
+          </div>
         </div>
       </SideDrawer>
 

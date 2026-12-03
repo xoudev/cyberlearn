@@ -41,6 +41,7 @@ import type { MockOverview } from "@/lib/exam/mock-exam";
 import { SUBMIT_FAILED } from "@/lib/exam/network-messages";
 import { startMockExamAction, submitMockExamAction } from "../_actions/mock-exam-actions";
 import { MOCK_GO, mockWindowHref } from "./mock-address";
+import { MissedReviewSession, missedItemsOf } from "./missed-review-session";
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -469,12 +470,16 @@ function ResultActions({
   busy,
   error,
   announce,
+  missedCount,
+  onReviewMissed,
   onRestart,
 }: {
   pathSlug: string;
   busy: boolean;
   error: string | null;
   announce: boolean;
+  missedCount: number;
+  onReviewMissed: () => void;
   onRestart: () => void;
 }): React.ReactElement {
   return (
@@ -485,7 +490,17 @@ function ResultActions({
         </p>
       ) : null}
       <div className="mkx-actions">
-        <button type="button" className="btn btn--accent" onClick={onRestart} disabled={busy}>
+        {missedCount > 0 ? (
+          <button type="button" className="btn btn--accent" onClick={onReviewMissed}>
+            Revoir mes erreurs ({missedCount})
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className={missedCount > 0 ? "btn btn--ghost" : "btn btn--accent"}
+          onClick={onRestart}
+          disabled={busy}
+        >
           Recommencer avec d&apos;autres questions
         </button>
         <Link href={`/paths/${pathSlug}`} className="btn btn--ghost">
@@ -505,6 +520,7 @@ function Result({
   result,
   late,
   pathSlug,
+  pathTitle,
   busy,
   error,
   onRestart,
@@ -513,16 +529,31 @@ function Result({
   result: MockResult;
   late: boolean;
   pathSlug: string;
+  pathTitle: string;
   busy: boolean;
   error: string | null;
   onRestart: () => void;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
 }): React.ReactElement {
+  const [drilling, setDrilling] = useState(false);
+  const missed = useMemo(() => missedItemsOf(result.review), [result.review]);
   const first = new Set(weakestDomains(result.domains).map((d) => d.domain));
   const { wrong, blank } = answerCounts(result.review);
   // The focus lands on the heading at hand-in, past the score and the badge:
   // the heading says the score first, for whoever does not see them.
   const scoreSaid = `${String(result.score)} %, ${domainVerdict(result.score)}. `;
+
+  if (drilling && missed.length > 0) {
+    return (
+      <MissedReviewSession
+        pathTitle={pathTitle}
+        items={missed}
+        onClose={() => {
+          setDrilling(false);
+        }}
+      />
+    );
+  }
 
   return (
     <section className="mkx-result" aria-label="Résultat de l'examen blanc">
@@ -568,6 +599,10 @@ function Result({
             busy={busy}
             error={error}
             announce
+            missedCount={missed.length}
+            onReviewMissed={() => {
+              setDrilling(true);
+            }}
             onRestart={onRestart}
           />
         </div>
@@ -630,6 +665,10 @@ function Result({
           busy={busy}
           error={error}
           announce={false}
+          missedCount={missed.length}
+          onReviewMissed={() => {
+            setDrilling(true);
+          }}
           onRestart={onRestart}
         />
       </div>
@@ -811,6 +850,7 @@ export function MockExamFlow({ overview }: { overview: MockOverview }): React.Re
         result={stage.result}
         late={stage.late}
         pathSlug={overview.pathSlug}
+        pathTitle={overview.pathTitle}
         busy={busy}
         error={error}
         onRestart={() => void start()}

@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   findProfile: vi.fn<(userId: string) => Promise<unknown>>(),
   listForUser: vi.fn<(userId: string) => Promise<unknown[]>>(),
   findForMember: vi.fn<(userId: string) => Promise<unknown[]>>(),
+  skillTotalsByCategory: vi.fn<(userId: string) => Promise<unknown[]>>(),
   buildBadgeCollection: vi.fn<(userId: string) => Promise<unknown>>(),
 }));
 
@@ -14,6 +15,7 @@ vi.mock("@cyberlearn/db", () => ({
   userRepository: { findProfile: m.findProfile },
   certificateRepository: { listForUser: m.listForUser },
   classRepository: { findForMember: m.findForMember },
+  profileRepository: { skillTotalsByCategory: m.skillTotalsByCategory },
 }));
 vi.mock("@/lib/badges/collection", () => ({ buildBadgeCollection: m.buildBadgeCollection }));
 vi.mock("@/lib/avatar/storage", () => ({
@@ -88,6 +90,7 @@ beforeEach(() => {
   m.findProfile.mockResolvedValue(PROFILE);
   m.listForUser.mockResolvedValue([]);
   m.findForMember.mockResolvedValue([]);
+  m.skillTotalsByCategory.mockResolvedValue([]);
   m.buildBadgeCollection.mockResolvedValue(COLLECTION);
 });
 

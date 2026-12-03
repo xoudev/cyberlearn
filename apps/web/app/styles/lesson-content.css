@@ -228,6 +228,20 @@ article.lesson-content > :is(h1, h2, h3, h4, h5, h6, table, hr) {
   height: clamp(220px, 32cqi, 400px);
 }
 
+html[data-reading-size="sm"] {
+  --lesson-prose-size: 15px;
+}
+html[data-reading-size="lg"] {
+  --lesson-prose-size: 19px;
+}
+html[data-reading-spacing="relaxed"] {
+  --lesson-prose-leading: 1.95;
+}
+html[data-reading-font="readable"] {
+  --lesson-prose-font: Verdana, "Segoe UI", system-ui, sans-serif;
+  --lesson-prose-tracking: 0.025em;
+}
+
 article.lesson-content > p {
   font-size: 17px;
   line-height: 1.75;
@@ -235,9 +249,11 @@ article.lesson-content > p {
   margin-top: 0;
   margin-bottom: 20px;
 }
-article.lesson-content > :is(ul, ol, dl) {
-  font-size: 17px;
-  line-height: 1.75;
+article.lesson-content > :is(p, ul, ol, dl) {
+  font-size: var(--lesson-prose-size, 17px);
+  line-height: var(--lesson-prose-leading, 1.75);
+  letter-spacing: var(--lesson-prose-tracking, normal);
+  font-family: var(--lesson-prose-font, inherit);
 }
 
 :is(article.lesson-content, .lesson-callout__body)

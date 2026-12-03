@@ -3,6 +3,8 @@
 // "use client" justified: Web Worker lifecycle, code editor state, Pyodide execution, flag submission
 
 import React, { useState, useRef, useEffect, useCallback, useActionState, useMemo } from "react";
+import { useCodeDraft } from "@/lib/lessons/code-draft";
+import { DraftControls } from "@/app/(app)/lessons/[slug]/_components/python-status";
 import { submitFlagAction } from "../../_actions/challenge-actions";
 import type { DisplayStatus } from "../../_components/challenges-client";
 
@@ -291,7 +293,12 @@ export function ScriptRunner({
   submitFlag,
   flagNotice,
 }: Props): React.ReactElement {
-  const [code, setCode] = useState(starterCode);
+  const {
+    code,
+    setCode,
+    reset: resetCode,
+    restored: draftRestored,
+  } = useCodeDraft(`challenge:${challengeId}`, starterCode);
   const [outputLines, setOutputLines] = useState<OutputLine[]>([
     { kind: "info", text: "sandbox prête · pyodide · wasm" },
   ]);
@@ -432,7 +439,12 @@ export function ScriptRunner({
           <StateMark color={stateColor} />
           Bac à sable Python
         </span>
-        <span style={{ fontSize: 12, color: META }}>Pyodide · WASM</span>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          {(draftRestored || code !== starterCode) && (
+            <DraftControls restored={draftRestored} onReset={resetCode} />
+          )}
+          <span style={{ fontSize: 12, color: META }}>Pyodide · WASM</span>
+        </div>
       </div>
 
       {/* Code editor with line numbers */}

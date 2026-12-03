@@ -18,7 +18,7 @@
 - Realtime: Supabase Realtime (notifications in-app)
 - Email: Resend + React Email
 - Validation: Zod everywhere (client + server)
-- State: TanStack Query v5 in the mobile app; the site and the console read on the server (RSC)
+- State: Server-rendered (RSC) on the site and the console
 - Testing: Vitest (unit) + RLS/IDOR integration suite (ephemeral Supabase stack in CI)
 - CI: GitHub Actions, thirteen jobs (format, lint, typecheck, test, build, runtime
   integrity, lesson diagrams, lesson markers, typography, auth hook signature,
@@ -29,8 +29,7 @@
 ```
 apps/web      → cyberlearn.fr (public + authenticated)
 apps/admin    → admin.cyberlearn.fr (ADMIN role only)
-apps/mobile   → Expo / React Native app, writes through /api/mobile/*
-apps/marketing → Remotion renders for the Play Store listing
+apps/marketing → Remotion renders for promotional media
 packages/db   → Prisma schema, migrations, repositories
 packages/ui   → Design tokens CSS + brand components (XPBar, LevelBadge, etc.)
 packages/types → Zod schemas, shared TS types
@@ -65,29 +64,28 @@ content/      → MDX lessons and quizzes, versioned
 8. **Repository pattern** : no direct Prisma calls from components. Services → Repositories → Prisma.
 9. **Conventional Commits** : `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, `security:`. Type and scope in English, subject in French — it describes a change to a French-language product. Enforced by `commitlint` on `commit-msg`, header capped at 100 characters. See `docs/dev/commit-conventions.md`.
 10. **Ask before adding unlisted deps** : if a dependency is not in the pnpm catalog, stop and ask.
-11. **Mobile parity** : anything shipped on the site must reach the mobile app, unless it is written down as web-only in `docs/MOBILE_PARITY.md` with its reason. A PR touching a shared surface either changes both apps or updates that register — web-only is a decision on record, never an omission.
-12. **Packages never emit JS next to their sources** : every package is consumed
+11. **Packages never emit JS next to their sources** : every package is consumed
     as TS source (`main` and `exports` point at `src/index.ts`), so every
     tsconfig sets `noEmit`. Vite resolves `.js` before `.ts`, so an emitted file
     sits in front of the source it was built from and the tests read the last
     build instead of the code. This happened: 348 stale files across email, lib,
     types and ui. The `.gitignore` guards all five packages — do not relax it.
-13. **A turbo task's `inputs` must cover where the code actually lives** : the
+12. **A turbo task's `inputs` must cover where the code actually lives** : the
     `test` task once listed `src/**` and `test/**`, and neither `apps/web` nor
     `apps/admin` has either directory. Their test hash therefore ignored every
     source change, and CI — which restores `.turbo` across commits — could
     replay an old run's logs as a pass. It is `$TURBO_DEFAULT$` now.
-14. **One e-mail, one subject** : a mail client groups by sender and subject, so
+13. **One e-mail, one subject** : a mail client groups by sender and subject, so
     a repeated subject collapses several mails into one row where only the
     newest is visible. A template either names the thing it is about (a lesson
     title, a ticket subject) or stamps the moment via `stampedSubject`. The
     exception is a reply on a ticket, which really is one conversation. Never
     put a one-time code in a subject: it shows on a locked phone.
-15. **Mail styling lives in `packages/email/src/theme.ts`** : nine templates each
+14. **Mail styling lives in `packages/email/src/theme.ts`** : nine templates each
     carried their own copy, which is how they drifted from the site. A template
     imports the shared vocabulary and adds only what is its own. No
     `border-radius` — the site is square.
-16. **A terminal state is terminal for everyone** : a RESOLVED or CLOSED ticket
+15. **A terminal state is terminal for everyone** : a RESOLVED or CLOSED ticket
     takes no new message, from the requester or the console. The gate lives in
     the repository, in the same statement that bumps the row, because a check
     followed by an insert leaves a gap the status can change in.
@@ -103,7 +101,6 @@ When compacting, preserve: active file paths being edited, any unresolved bugs o
 - `docs/authentication.md` : sign-in, MFA, recovery
 - `docs/hardening/` : incidents and known issues
 - `docs/adr/` : Architecture Decision Records
-- `docs/MOBILE_PARITY.md` : what the mobile app has, what it is still owed, and what is deliberately web-only
 
 ## Hardening
 

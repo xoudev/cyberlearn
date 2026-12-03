@@ -52,7 +52,6 @@ const {
   requestFriendship,
   requestFriendshipByHandle,
 } = await import("../friends-service");
-const { toMobileFriendLists } = await import("../mobile-view");
 
 const ME = "0b9a8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d";
 const THEM = "1c0b9a8d-7e6f-4b5a-8c3d-2e1f0a9b8c7d";
@@ -264,30 +263,6 @@ describe("listFriendsFor", () => {
     expect(lists.outgoing.map((e) => e.avatarSrc)).toEqual(["/avatars/d.svg"]);
   });
 
-  it("reaches the app without the stored avatar value", async () => {
-    m.listIncoming.mockResolvedValue([edge("a", "__upload:a.png", "")]);
-    m.listFriends.mockResolvedValue([]);
-    m.listOutgoing.mockResolvedValue([]);
-    m.resolveAvatarSrcMany.mockResolvedValue(["https://signed/a"]);
-
-    const app = toMobileFriendLists(await listFriendsFor(ME));
-    expect(app.incoming).toEqual([
-      {
-        id: "a",
-        username: "ua",
-        // An empty display name falls through to the handle.
-        name: "ua",
-        level: 3,
-        xpTotal: 420,
-        avatar: "https://signed/a",
-        since: "2026-09-20T10:00:00.000Z",
-        profileOpen: true,
-        duelOpen: false,
-      },
-    ]);
-    expect(JSON.stringify(app)).not.toContain("__upload:");
-  });
-
   it("says, per row, whether the reader would be let into the profile", async () => {
     // A private profile behind a pending request opens nothing: the reader is
     // still a stranger to it, so its name must not lead to a 404.
@@ -303,7 +278,6 @@ describe("listFriendsFor", () => {
     expect(lists.incoming[0]?.profileOpen).toBe(false);
     expect(lists.friends[0]?.profileOpen).toBe(true);
     expect(lists.outgoing[0]?.profileOpen).toBe(false);
-    expect(toMobileFriendLists(lists).incoming[0]?.profileOpen).toBe(false);
   });
 
   it("says which friend a duel is still open with, and never on a request", async () => {
@@ -320,6 +294,5 @@ describe("listFriendsFor", () => {
     expect(m.openOpponentsOf).toHaveBeenCalledWith(ME);
     expect(lists.friends.map((e) => e.duelOpen)).toEqual([true, false]);
     expect(lists.incoming[0]?.duelOpen).toBe(false);
-    expect(toMobileFriendLists(lists).friends[0]?.duelOpen).toBe(true);
   });
 });

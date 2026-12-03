@@ -5,9 +5,12 @@ import {
   classRepository,
   exerciseRepository,
   friendshipRepository,
+  lessonQuizRepository,
   lessonRepository,
   userRepository,
 } from "@cyberlearn/db";
+import { extractLessonQuizzes } from "@cyberlearn/lib/mdx-quizzes";
+import { lessonDropoff, summarizeClassDropoff } from "@cyberlearn/lib/quiz/dropoff";
 import { requireRequestUser } from "@/lib/auth";
 import { classmateIdentity, namedToClass, studentIdentity } from "@/lib/classes/roster-names";
 import { PageHeader } from "@/components/page-header";
@@ -112,12 +115,41 @@ export default async function MyClassPage(): Promise<React.ReactElement> {
     friendshipRepository.viewsOf(authUser.id, namedClassmateIds),
   ]);
 
+  const taughtClassSet = new Set(taughtClassIds);
+  const taughtLessonIds = [
+    ...new Set(assignments.filter((a) => taughtClassSet.has(a.classId)).map((a) => a.lessonId)),
+  ];
+  const dropoffData =
+    taughtLessonIds.length === 0 || taughtMemberIds.length === 0
+      ? null
+      : await lessonQuizRepository.dropoffRowsForUsers(taughtLessonIds, taughtMemberIds);
+  const quizzesByLesson = new Map(
+    (dropoffData?.lessons ?? []).map((l) => [l.id, extractLessonQuizzes(l.contentMdx)]),
+  );
+
   const now = Date.now();
+  const nowDate = new Date(now);
   const dayFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long" });
 
   const workByClass = new Map<string, ClassWorkItem[]>();
   for (const a of assignments) {
     const members = (rosters.get(a.classId)?.members ?? []).map((m) => m.user.id);
+    const memberSet = new Set(members);
+    const dropoff =
+      dropoffData !== null && taughtClassSet.has(a.classId)
+        ? summarizeClassDropoff(
+            lessonDropoff({
+              quizzes: quizzesByLesson.get(a.lessonId) ?? [],
+              progress: dropoffData.progress.filter(
+                (p) => p.lessonId === a.lessonId && memberSet.has(p.userId),
+              ),
+              answers: dropoffData.answers.filter(
+                (ans) => ans.lessonId === a.lessonId && memberSet.has(ans.userId),
+              ),
+              now: nowDate,
+            }),
+          )
+        : undefined;
     const list = workByClass.get(a.classId) ?? [];
     list.push({
       lessonId: a.lessonId,
@@ -131,6 +163,7 @@ export default async function MyClassPage(): Promise<React.ReactElement> {
       overdue: a.dueAt !== null && a.dueAt.getTime() < now,
       doneCount: members.filter((id) => completions.has(`${id}:${a.lessonId}`)).length,
       totalCount: members.length,
+      dropoff,
     });
     workByClass.set(a.classId, list);
   }

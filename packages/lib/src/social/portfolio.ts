@@ -417,3 +417,72 @@ export function contributionLines(counts: ContributionCounts): ContributionLine[
   }
   return lines;
 }
+
+export type MasteryTier = "Découverte" | "Bases" | "Opérationnel" | "Confirmé";
+
+export interface SkillMasteryInput {
+  category: string;
+  completedLessons: number;
+  totalLessons: number;
+  completedChallenges: number;
+  totalChallenges: number;
+  completedPaths: readonly string[];
+}
+
+export interface SkillMasteryEntry {
+  category: ContentCategory;
+  label: string;
+  short: string;
+  color: string;
+  completedLessons: number;
+  totalLessons: number;
+  completedChallenges: number;
+  totalChallenges: number;
+  completedPaths: string[];
+  percent: number;
+  tier: MasteryTier;
+}
+
+export function masteryTierLabel(percent: number): MasteryTier {
+  if (percent >= 80) return "Confirmé";
+  if (percent >= 50) return "Opérationnel";
+  if (percent >= 20) return "Bases";
+  return "Découverte";
+}
+
+/**
+ * Builds the mastery map across the three catalogue domains in canonical order.
+ * Weights published catalogue lessons and active challenges together so each
+ * domain reflects both study and hands-on practice.
+ */
+export function skillMasteryMap(rows: readonly SkillMasteryInput[]): SkillMasteryEntry[] {
+  const byCategory = new Map<string, SkillMasteryInput>();
+  for (const row of rows) byCategory.set(row.category, row);
+
+  return CATEGORY_ORDER.map((category): SkillMasteryEntry => {
+    const meta = CATEGORY_META[category];
+    const row = byCategory.get(category);
+    const completedLessons = row?.completedLessons ?? 0;
+    const totalLessons = row?.totalLessons ?? 0;
+    const completedChallenges = row?.completedChallenges ?? 0;
+    const totalChallenges = row?.totalChallenges ?? 0;
+    const completedPaths = [...(row?.completedPaths ?? [])];
+    const done = completedLessons + completedChallenges;
+    const total = totalLessons + totalChallenges;
+    const percent = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+
+    return {
+      category,
+      label: meta.label,
+      short: meta.short,
+      color: meta.color,
+      completedLessons,
+      totalLessons,
+      completedChallenges,
+      totalChallenges,
+      completedPaths,
+      percent,
+      tier: masteryTierLabel(percent),
+    };
+  });
+}

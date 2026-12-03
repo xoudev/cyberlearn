@@ -13,7 +13,12 @@ const db = vi.hoisted(() => ({
   cosmeticRepository: { findLoadout: vi.fn() },
   streakRepository: { getOverview: vi.fn() },
   duelRepository: { recordFor: vi.fn(), recordBetween: vi.fn(), findOpenBetween: vi.fn() },
-  profileRepository: { badgeCandidates: vi.fn(), pathsOf: vi.fn(), contributionsOf: vi.fn() },
+  profileRepository: {
+    badgeCandidates: vi.fn(),
+    pathsOf: vi.fn(),
+    contributionsOf: vi.fn(),
+    skillTotalsByCategory: vi.fn(),
+  },
 }));
 vi.mock("@cyberlearn/db", () => db);
 
@@ -89,6 +94,7 @@ beforeEach(() => {
   db.profileRepository.badgeCandidates.mockResolvedValue([]);
   db.profileRepository.pathsOf.mockResolvedValue([]);
   db.profileRepository.contributionsOf.mockResolvedValue(NO_CONTRIBUTIONS);
+  db.profileRepository.skillTotalsByCategory.mockResolvedValue([]);
 });
 
 describe("the public profile page", () => {

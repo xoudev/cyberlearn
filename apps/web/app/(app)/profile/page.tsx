@@ -3,15 +3,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { computeLevel, computeTier } from "@cyberlearn/lib";
-import { certificateRepository, classRepository, userRepository } from "@cyberlearn/db";
+import {
+  certificateRepository,
+  classRepository,
+  profileRepository,
+  userRepository,
+} from "@cyberlearn/db";
 import { BADGE_RARITY_LABELS, BADGE_RARITY_VAR, rarestOf } from "@cyberlearn/ui";
-import { publicProfileUrl } from "@cyberlearn/lib/social/portfolio";
+import { publicProfileUrl, skillMasteryMap } from "@cyberlearn/lib/social/portfolio";
 import { requireRequestUser } from "@/lib/auth";
 import { resolveAvatarSrc } from "@/lib/avatar/storage";
 import { buildBadgeCollection } from "@/lib/badges/collection";
 import { cosmeticAvatarFilter } from "@/lib/cosmetics/style";
 import { AvatarView } from "@/components/avatar-view";
 import { CopyButton } from "@/components/copy-button";
+import { SkillsMap } from "@/components/skills-map";
 import { StreakCard } from "@/components/streak-card";
 import { TierBadge } from "@/components/tier-badge";
 import { ProfileProgress } from "@/components/profile-progress";
@@ -25,15 +31,17 @@ export const metadata: Metadata = { title: "Profil" };
 
 export default async function ProfilePage(): Promise<React.ReactElement> {
   const authUser = await requireRequestUser();
-  const [{ collection, user }, certs, classes] = await Promise.all([
+  const [{ collection, user }, certs, classes, skillTotals] = await Promise.all([
     buildBadgeCollection(authUser.id).then(async (collection) => ({
       collection,
       user: await userRepository.findProfile(authUser.id),
     })),
     certificateRepository.listForUser(authUser.id),
     classRepository.findForMember(authUser.id),
+    profileRepository.skillTotalsByCategory(authUser.id),
   ]);
   if (!user) notFound();
+  const skillMastery = skillMasteryMap(skillTotals);
   const resolvedAvatarUrl = await resolveAvatarSrc(user.avatarUrl ?? null);
   const primaryClass = classes[0];
   const { level, current: xpCurrent, needed: xpNeeded } = computeLevel(user.xpTotal);
@@ -170,6 +178,13 @@ export default async function ProfilePage(): Promise<React.ReactElement> {
           <span>Ta série et tes jours d’activité</span>
         </div>
         <StreakCard userId={authUser.id} year />
+      </section>
+      <section className="profile-calendar" aria-labelledby="profile-skills-title">
+        <div className="workspace-section">
+          <h2 id="profile-skills-title">Tes compétences</h2>
+          <span>Ta maîtrise par domaine du catalogue</span>
+        </div>
+        <SkillsMap entries={skillMastery} />
       </section>
       <ProfileContent
         counts={{

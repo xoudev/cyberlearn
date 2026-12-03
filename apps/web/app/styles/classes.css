@@ -963,3 +963,23 @@ a.cls-res__title:hover {
   letter-spacing: 0;
   color: var(--color-text-muted);
 }
+
+/* Teacher class dropoff insight under an assigned lesson */
+.cls-work__dropoff {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 4px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.cls-work__dropoff-warn {
+  color: var(--color-state-warning);
+}
+.cls-work__dropoff-quiz {
+  width: 100%;
+  font-family: var(--font-interface), sans-serif;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
