@@ -79,6 +79,115 @@ export const lessonQuizRepository = {
     return { started, completed };
   },
 
+  /**
+   * Batch dropoff inputs scoped to a specific set of lessons and learners (used
+   * by /my-class so a teacher only ever reads progress for their own class roster).
+   */
+  async dropoffRowsForUsers(lessonIds: readonly string[], userIds: readonly string[]) {
+    if (lessonIds.length === 0 || userIds.length === 0) {
+      return { lessons: [], progress: [], answers: [] };
+    }
+    const lessonsFilter = [...lessonIds];
+    const usersFilter = [...userIds];
+    const [lessons, progress, answers] = await Promise.all([
+      prisma.lesson.findMany({
+        where: { id: { in: lessonsFilter } },
+        select: { id: true, contentMdx: true },
+      }),
+      prisma.userLessonProgress.findMany({
+        where: { lessonId: { in: lessonsFilter }, userId: { in: usersFilter } },
+        select: { lessonId: true, userId: true, status: true, lastAccessedAt: true },
+      }),
+      prisma.lessonQuizAnswer.findMany({
+        where: { lessonId: { in: lessonsFilter }, userId: { in: usersFilter } },
+        select: { lessonId: true, userId: true, quizId: true, correct: true, answeredAt: true },
+      }),
+    ]);
+    return { lessons, progress, answers };
+  },
+
+  /**
+   * Aggregated health metrics across published catalogue lessons (excluding
+   * ADMIN accounts), powering the console's rework-priority table.
+   */
+  async catalogHealthRows(now: Date = new Date()) {
+    const learner = { role: { not: "ADMIN" as const } };
+    const stallBefore = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const [lessons, startedRows, completedRows, stalledRows, answerRows, reportRows] =
+      await Promise.all([
+        prisma.lesson.findMany({
+          where: { status: "PUBLISHED", audience: "CATALOGUE" },
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            category: true,
+            avgRating: true,
+            ratingsCount: true,
+          },
+        }),
+        prisma.userLessonProgress.groupBy({
+          by: ["lessonId"],
+          where: { user: learner, status: { not: "NOT_STARTED" } },
+          _count: { _all: true },
+        }),
+        prisma.userLessonProgress.groupBy({
+          by: ["lessonId"],
+          where: { user: learner, status: "COMPLETED" },
+          _count: { _all: true },
+        }),
+        prisma.userLessonProgress.groupBy({
+          by: ["lessonId"],
+          where: {
+            user: learner,
+            status: "IN_PROGRESS",
+            lastAccessedAt: { lte: stallBefore },
+          },
+          _count: { _all: true },
+        }),
+        prisma.lessonQuizAnswer.groupBy({
+          by: ["lessonId", "correct"],
+          where: { user: learner },
+          _count: { _all: true },
+        }),
+        prisma.quizReport.groupBy({
+          by: ["lessonId"],
+          where: { status: "OPEN" },
+          _count: { _all: true },
+        }),
+      ]);
+
+    const startedMap = new Map(startedRows.map((r) => [r.lessonId, r._count._all]));
+    const completedMap = new Map(completedRows.map((r) => [r.lessonId, r._count._all]));
+    const stalledMap = new Map(stalledRows.map((r) => [r.lessonId, r._count._all]));
+    const reportMap = new Map(reportRows.map((r) => [r.lessonId, r._count._all]));
+    const quizMap = new Map<string, { total: number; correct: number }>();
+    for (const r of answerRows) {
+      const entry = quizMap.get(r.lessonId) ?? { total: 0, correct: 0 };
+      entry.total += r._count._all;
+      if (r.correct) entry.correct += r._count._all;
+      quizMap.set(r.lessonId, entry);
+    }
+
+    return lessons.map((lesson) => {
+      const quiz = quizMap.get(lesson.id) ?? { total: 0, correct: 0 };
+      return {
+        id: lesson.id,
+        title: lesson.title,
+        slug: lesson.slug,
+        category: lesson.category,
+        averageRating: lesson.avgRating,
+        ratingCount: lesson.ratingsCount,
+        started: startedMap.get(lesson.id) ?? 0,
+        completed: completedMap.get(lesson.id) ?? 0,
+        stalled: stalledMap.get(lesson.id) ?? 0,
+        quizAnswers: quiz.total,
+        quizCorrect: quiz.correct,
+        openReports: reportMap.get(lesson.id) ?? 0,
+      };
+    });
+  },
+
   async findForLesson(userId: string, lessonId: string): Promise<RecordedQuizAnswer[]> {
     return prisma.lessonQuizAnswer.findMany({
       where: { userId, lessonId },

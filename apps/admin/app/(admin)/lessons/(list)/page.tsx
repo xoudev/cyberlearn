@@ -53,6 +53,7 @@ export default async function AdminLessonsPage({
       />
 
       <nav className="a-catalogue-tools" aria-label="Gestion du catalogue de leçons">
+        <GhostLink href="/lessons/health">À retravailler</GhostLink>
         <GhostLink href="/lessons/reports">
           Questions signalées{openReports > 0 ? ` (${String(openReports)})` : ""}
         </GhostLink>

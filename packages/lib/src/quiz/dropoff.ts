@@ -136,3 +136,128 @@ export function lessonDropoff(input: {
     correctAnswers,
   };
 }
+
+export interface HardestQuizHint {
+  position: number;
+  question: string;
+  answered: number;
+  successPct: number;
+}
+
+export interface ClassLessonDropoffSummary {
+  started: number;
+  completed: number;
+  stalled: number;
+  quizSuccessPct: number | null;
+  hardestQuiz: HardestQuizHint | null;
+}
+
+/**
+ * Distils a class-scoped dropoff funnel into the metrics a teacher reads on
+ * an assignment row: stalled count, overall quiz pass rate, and the single
+ * hardest quiz (< 65% pass rate) when enough answers exist.
+ */
+export function summarizeClassDropoff(funnel: LessonDropoff): ClassLessonDropoffSummary {
+  const quizSuccessPct =
+    funnel.answers > 0 ? Math.round((funnel.correctAnswers / funnel.answers) * 100) : null;
+
+  let hardestQuiz: HardestQuizHint | null = null;
+  for (const step of funnel.steps) {
+    if (step.answered === 0) continue;
+    const pct = Math.round((step.correct / step.answered) * 100);
+    if (pct >= 65) continue;
+    if (
+      hardestQuiz === null ||
+      pct < hardestQuiz.successPct ||
+      (pct === hardestQuiz.successPct && step.answered > hardestQuiz.answered)
+    ) {
+      hardestQuiz = {
+        position: step.position,
+        question: step.question,
+        answered: step.answered,
+        successPct: pct,
+      };
+    }
+  }
+
+  return {
+    started: funnel.started,
+    completed: funnel.completed,
+    stalled: funnel.stalled,
+    quizSuccessPct,
+    hardestQuiz,
+  };
+}
+
+export interface LessonHealthInput {
+  id: string;
+  title: string;
+  slug: string;
+  category: string;
+  averageRating: number | null;
+  ratingCount: number;
+  started: number;
+  completed: number;
+  stalled: number;
+  quizAnswers: number;
+  quizCorrect: number;
+  openReports: number;
+}
+
+export type LessonReworkSignal = "Abandon élevé" | "Note basse" | "Signalements" | "Quiz difficile";
+
+export interface LessonHealthRow extends LessonHealthInput {
+  abandonmentPct: number | null;
+  quizSuccessPct: number | null;
+  priorityScore: number;
+  signals: LessonReworkSignal[];
+}
+
+/**
+ * Scores and ranks published catalogue lessons by urgency to rework.
+ * Combines learner abandonment (>= 3 started), low ratings (< 4.0 with >= 2
+ * ratings), open quiz reports, and low quiz pass rates (< 55% with >= 5 answers).
+ */
+export function rankLessonsToRework(rows: readonly LessonHealthInput[]): LessonHealthRow[] {
+  return rows
+    .map((row): LessonHealthRow => {
+      const abandonmentPct = row.started > 0 ? Math.round((row.stalled / row.started) * 100) : null;
+      const quizSuccessPct =
+        row.quizAnswers > 0 ? Math.round((row.quizCorrect / row.quizAnswers) * 100) : null;
+
+      let score = 0;
+      const signals: LessonReworkSignal[] = [];
+
+      if (row.openReports > 0) {
+        score += Math.min(40, row.openReports * 20);
+        signals.push("Signalements");
+      }
+      if (row.started >= 3 && abandonmentPct !== null && abandonmentPct >= 25) {
+        score += Math.min(35, Math.round(abandonmentPct * 0.5));
+        signals.push("Abandon élevé");
+      }
+      if (row.ratingCount >= 2 && row.averageRating !== null && row.averageRating < 4.0) {
+        score += Math.min(30, Math.round((4.0 - row.averageRating) * 15));
+        signals.push("Note basse");
+      }
+      if (row.quizAnswers >= 5 && quizSuccessPct !== null && quizSuccessPct < 55) {
+        score += Math.min(25, Math.round((55 - quizSuccessPct) * 0.6));
+        signals.push("Quiz difficile");
+      }
+
+      return {
+        ...row,
+        abandonmentPct,
+        quizSuccessPct,
+        priorityScore: score,
+        signals,
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.priorityScore - a.priorityScore ||
+        b.openReports - a.openReports ||
+        (b.abandonmentPct ?? -1) - (a.abandonmentPct ?? -1) ||
+        a.title.localeCompare(b.title, "fr"),
+    );
+}

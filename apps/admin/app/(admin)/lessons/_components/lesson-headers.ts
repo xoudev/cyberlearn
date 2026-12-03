@@ -80,6 +80,30 @@ export const LESSON_PROGRESS_COLUMNS: readonly GridColumn[] = [
   { label: "Arrêtés après", align: "right", sortable: true },
 ];
 
+export const LESSON_HEALTH_HEADER = {
+  crumbs: LESSON_CRUMBS,
+  title: "Leçons à retravailler en priorité",
+  description:
+    "Synthèse des leçons publiées du catalogue classées par urgence : signalements ouverts, taux d'abandon (> 7 jours sans retour), notes moyennes basses et quiz difficiles. Les comptes de l'équipe sont exclus.",
+};
+
+export const LESSON_HEALTH_KPI_LABELS = [
+  "Prioritaires",
+  "Signalements ouverts",
+  "Abandon >= 25 %",
+  "Note < 4 / 5",
+] as const;
+
+export const LESSON_HEALTH_COLUMNS: readonly GridColumn[] = [
+  { label: "Leçon", sortable: true },
+  { label: "Signaux" },
+  { label: "Abandon", align: "right", sortable: true },
+  { label: "Quiz", align: "right", sortable: true },
+  { label: "Note", align: "right", sortable: true },
+  { label: "Signalements", align: "right", sortable: true },
+  { label: "Actions", align: "right" },
+];
+
 export const LESSON_RATING_COLUMNS: readonly GridColumn[] = [
   { label: "Note" },
   { label: "Commentaire" },

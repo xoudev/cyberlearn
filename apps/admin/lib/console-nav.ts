@@ -189,6 +189,12 @@ const SUB_PAGES: readonly ConsoleDestination[] = [
     keywords: ["signalements", "quiz", "erreurs"],
   },
   {
+    label: "Leçons à retravailler",
+    href: "/lessons/health",
+    kind: "page",
+    keywords: ["santé", "priorité", "abandon", "notes", "qualité", "retravailler"],
+  },
+  {
     label: "Notes signalées",
     href: "/moderation/notes",
     kind: "page",
@@ -313,6 +319,7 @@ const SEGMENT_LABELS: ReadonlyMap<string, string> = new Map([
   ["pending", "Inscriptions en attente"],
   ["archives", "Archives"],
   ["reports", "Questions signalées"],
+  ["health", "À retravailler"],
   ["sync", "Synchronisation"],
   ["notes", "Notes signalées"],
   ["moderation/reports", "Signalements"],
