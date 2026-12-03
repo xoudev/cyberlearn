@@ -3,6 +3,7 @@
 import { ACCENT, RED } from "@cyberlearn/ui";
 import React, { useEffect, useRef, useState } from "react";
 import { parseSqlPlayground } from "@cyberlearn/types";
+import { useCodeDraft } from "@/lib/lessons/code-draft";
 import {
   lastResult,
   resultMatches,
@@ -11,6 +12,7 @@ import {
   type WorkerLike,
 } from "@/lib/sql/sandbox";
 import { labStack } from "./lab-stack";
+import { DraftControls } from "./python-status";
 import { SqlResultTable, tablesOf } from "./sql-result-table";
 import { LAB_LABEL_SIZE, LAB_MONO_SIZE } from "./lab-text";
 
@@ -28,7 +30,14 @@ export function SqlPlayground(
   const { createWorker, ...raw } = props;
   const parsed = parseSqlPlayground(raw);
   const schema = parsed.ok ? parsed.value.schema : "";
-  const [query, setQuery] = useState(parsed.ok ? (parsed.value.starterQuery ?? "") : "");
+  const starterQuery = parsed.ok ? (parsed.value.starterQuery ?? "") : "";
+  const draftId = parsed.ok ? `sql:${parsed.value.title ?? schema.slice(0, 64)}` : "sql:invalid";
+  const {
+    code: query,
+    setCode: setQuery,
+    reset: resetQuery,
+    restored,
+  } = useCodeDraft(draftId, starterQuery);
   const [running, setRunning] = useState(false);
   const [outcome, setOutcome] = useState<SqlOutcome | null>(null);
   const [misses, setMisses] = useState(0);
@@ -108,6 +117,11 @@ export function SqlPlayground(
             {exercise.title}
           </span>
         ) : null}
+        {(restored || query !== starterQuery) && (
+          <span style={{ marginLeft: "auto" }}>
+            <DraftControls restored={restored} onReset={resetQuery} />
+          </span>
+        )}
       </header>
 
       <div style={{ padding: "12px 16px", ...labStack(10) }}>
