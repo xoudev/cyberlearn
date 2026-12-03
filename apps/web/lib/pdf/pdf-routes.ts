@@ -20,7 +20,6 @@ export const PDF_ROUTES = [
   "/paths/*/exam",
   "/lessons/*",
   "/dashboard",
-  "/api/mobile/**",
 ] as const;
 
 /** pdfkit's standard fonts, from the Next.js project root (apps/web). */

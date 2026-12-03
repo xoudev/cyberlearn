@@ -170,13 +170,6 @@ const nextConfig: NextConfig = {
       { source: "/review", destination: "/dashboard?rappel=1", permanent: false },
     ]);
   },
-  rewrites() {
-    // Mobile builds already installed still call the old endpoint name;
-    // serve the renamed handler transparently (no redirect round-trip).
-    return Promise.resolve([
-      { source: "/api/mobile/classement", destination: "/api/mobile/leaderboard" },
-    ]);
-  },
   headers() {
     // Defense-in-depth: stricter CSP on static script paths under our
     // control (workers and runtimes). These paths serve trusted code

@@ -16,7 +16,7 @@
  * "10–200 caractères".
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
 const EM_DASH = "—";
@@ -51,7 +51,9 @@ const files = (args.length > 0 ? args.map((f) => relative(root, resolve(f))) : t
 
 const hits = [];
 for (const file of files) {
-  const lines = readFileSync(resolve(root, file), "utf8").split("\n");
+  const fullPath = resolve(root, file);
+  if (!existsSync(fullPath)) continue;
+  const lines = readFileSync(fullPath, "utf8").split("\n");
   lines.forEach((line, i) => {
     if (line.includes(EM_DASH)) hits.push(`${file}:${String(i + 1)}: ${line.trim()}`);
   });

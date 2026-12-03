@@ -18,12 +18,7 @@ function appSourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      // apps/web/app/api/mobile is frozen alongside the deprecated mobile client.
-      if (
-        entry.name === "node_modules" ||
-        entry.name === "__tests__" ||
-        path.replaceAll("\\", "/").endsWith("/app/api/mobile")
-      ) {
+      if (entry.name === "node_modules" || entry.name === "__tests__") {
         return [];
       }
       return appSourceFiles(path);
