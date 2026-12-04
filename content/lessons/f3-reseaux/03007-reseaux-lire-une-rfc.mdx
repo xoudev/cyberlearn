@@ -1,0 +1,204 @@
+---
+refCode: CL-LSN-03007-V01
+slug: reseaux-lire-une-rfc
+title: "Lire une RFC : la source primaire des protocoles Internet"
+description: "Savoir naviguer dans une RFC de l'IETF : cycle de vie, statuts, relations Obsoletes et Updates, vocabulaire normatif RFC 2119 (MUST, SHOULD, MAY) et lecture d'un diagramme binaire sur 32 bits."
+category: NETWORK
+difficulty: BEGINNER
+estimatedMinutes: 40
+xpReward: 250
+prerequisites: ["CL-LSN-03006-V01"]
+---
+
+Les articles de blog résument les protocoles, parfois très bien, parfois avec des raccourcis qui induisent en erreur ou des informations vieilles de dix ans. Quand un serveur refuse une requête que tu penses valide, quand deux équipements ne se comprennent pas ou quand tu veux savoir si un comportement est un bug ou une fonctionnalité prévue, il existe un juge de paix : la **RFC** (*Request for Comments*). Savoir ouvrir une RFC et y trouver la réponse en deux minutes est l'une des compétences qui séparent un technicien débutant d'un ingénieur autonome.
+
+## objectifs
+
+À la fin de cette leçon, tu sais :
+
+- expliquer ce qu'est une RFC, son caractère immuable et la différence entre ses statuts (`Standards Track`, `BCP`, `Informational`, `Experimental`, `Historic`) ;
+- vérifier immédiatement si une RFC est toujours d'actualité grâce aux champs `Obsoletes`, `Obsoleted by` et `Updates` ;
+- interpréter sans ambiguïté les mots-clés normatifs des **RFC 2119** et **RFC 8174** (`MUST`, `MUST NOT`, `SHOULD`, `SHOULD NOT`, `MAY`) ;
+- lire un diagramme ASCII d'en-tête binaire sur 32 bits (ordre des octets réseau *big-endian*) et en extraire les champs en Python.
+
+## pourquoi ça compte
+
+Le nom « Request for Comments » (demande de commentaires) date de 1969, quand Steve Crocker rédigeait les premières notes techniques d'ARPANET en choisissant un titre volontairement modeste pour ne froisser personne. Plus de cinquante ans et près de 10 000 documents plus tard, le nom est resté, et les RFC constituent la documentation primaire officielle d'IP, TCP, UDP, DNS, HTTP, TLS, SSH, OSPF, BGP et des centaines d'autres protocoles.
+
+En sécurité comme en administration réseau, la RFC tranche les débats : est-ce qu'un serveur HTTP a le droit d'accepter deux en-têtes `Content-Length` différents dans la même requête ? La RFC 9112 répond noir sur blanc `MUST` rejeter la requête avec `400 Bad Request` (sinon on ouvre une faille de *HTTP Request Smuggling*). Est-ce qu'un client TLS 1.3 peut encore négocier des algorithmes anciens ? La RFC 8446 le dit explicitement. Plus tu progresses, plus tu consulteras directement `datatracker.ietf.org`.
+
+## anatomie d'une RFC et cycle de vie
+
+Une règle fondamentale gouverne les RFC : **une RFC publiée n'est jamais modifiée**. On ne réécrit pas la RFC 793 (TCP, 1981) en place : on publie une nouvelle RFC qui la remplace (ici la RFC 9293 en 2022) ou qui la complète.
+
+Pour savoir en cinq secondes si le document que tu as sous les yeux est fiable et à jour, regarde toujours son **cartouche d'en-tête** en haut de page :
+
+- **Category / Status** : le statut de la RFC ;
+- **Obsoletes** : les anciennes RFC que ce document remplace intégralement ;
+- **Obsoleted by** : si ce champ apparaît (souvent dans un bandeau coloré sur le Datatracker IETF), **arrête ta lecture** et clique sur la RFC plus récente qui l'a remplacée ;
+- **Updates** / **Updated by** : une RFC ultérieure a modifié ou clarifié certains points précis sans réécrire l'ensemble (il faut consulter les deux) ;
+- **Errata** : la liste officielle des coquilles signalées et validées après publication.
+
+### les cinq grands statuts d'une RFC
+
+Toutes les RFC ne sont pas des normes obligatoires ! Beaucoup de gens citent une RFC comme si son numéro suffisait à en faire une loi, alors que le statut change tout :
+
+| Statut | Sens concret | Exemples célèbres |
+| --- | --- | --- |
+| **Standards Track** (*Proposed* / *Internet Standard*) | Une vraie norme de protocole destinée à être implémentée sur Internet | RFC 791 (IPv4), RFC 8200 (IPv6), RFC 9293 (TCP), RFC 8446 (TLS 1.3) |
+| **BCP** (*Best Current Practice*) | Recommandation officielle de bonnes pratiques opérationnelles ou de processus | RFC 1918 (adresses IP privées, BCP 5), RFC 2119 (mots-clés normatifs, BCP 14) |
+| **Informational** | Document d'explication, d'architecture ou de documentation d'un protocole existant, sans valeur normative IETF | RFC 5737 (adresses IPv4 réservées à la documentation) |
+| **Experimental** | Protocole en cours d'expérimentation, pas encore prêt pour une adoption générale | Nouvelles variantes de contrôle de congestion |
+| **Historic** | Ancienne norme ou pratique abandonnée, déconseillée pour tout nouveau déploiement | RFC 8996 (dépréciation officielle de TLS 1.0 et TLS 1.1) |
+
+<Diagram caption="Lire le cartouche d'une RFC avant d'y passer vingt minutes">
+flowchart LR
+  O["Ouvrir une RFC sur datatracker.ietf.org"] --> B["Regarder le bandeau Obsoleted by"]
+  B -->|"Remplacée"| N["Suivre la RFC la plus récente"]
+  B -->|"En vigueur"| S["Vérifier le statut : Standards Track, BCP, Informational..."]
+  S --> U["Consulter Updated by et Errata"]
+  U --> M["Aller aux sections utiles via le sommaire"]
+</Diagram>
+
+## le vocabulaire normatif : RFC 2119 et RFC 8174
+
+En anglais courant, « must », « should » et « may » laissent de la place à l'interprétation. Dans une RFC, ces mots écrits **en MAJUSCULES** ont un sens juridique et technique strict, défini par la **RFC 2119** (précisée par la **RFC 8174**, ensemble appelé **BCP 14**) :
+
+- **`MUST`** (ou `REQUIRED`, `SHALL`) : **exigence absolue**. Ne pas respecter cette règle rend l'implémentation non conforme et risque de casser l'interopérabilité ou la sécurité ;
+- **`MUST NOT`** (ou `SHALL NOT`) : **interdiction absolue**. Aucune exception n'est admise ;
+- **`SHOULD`** (ou `RECOMMENDED`) : **forte recommandation**. Il peut exister des raisons valides dans un contexte particulier d'ignorer cette règle, mais seulement après en avoir pesé et compris toutes les conséquences ;
+- **`SHOULD NOT`** (ou `NOT RECOMMENDED`) : **fortement déconseillé**. À n'enfreindre qu'en connaissance de cause et dans un cas justifié ;
+- **`MAY`** (ou `OPTIONAL`) : **véritablement facultatif**. Une implémentation peut choisir d'offrir cette option ou non, mais toute implémentation doit savoir cohabiter avec un pair qui la choisit (ou qui ne la choisit pas).
+
+<Callout type="warning">
+La **RFC 8174** (2017) a apporté une précision indispensable : **seules les occurrences en MAJUSCULES** (`MUST`, `SHOULD`, `MAY`) ont valeur normative BCP 14. Le même mot écrit en minuscules (« should », « may ») dans une phrase explicative garde son sens ordinaire d'anglais courant.
+</Callout>
+
+## lire un diagramme binaire de RFC (format 32 bits)
+
+Presque toutes les RFC de protocoles binaires (IPv4, IPv6, TCP, UDP, DNS, ICMP) représentent le format de leur en-tête par un **schéma ASCII gradué de 0 à 31 bits** (soit **4 octets par ligne**). Voici le diagramme historique de l'en-tête **UDP** tiré de la **RFC 768** :
+
+```text
+ 0      7 8     15 16    23 24    31
++--------+--------+--------+--------+
+|     Source      |   Destination   |
+|      Port       |      Port       |
++--------+--------+--------+--------+
+|                 |                 |
+|     Length      |    Checksum     |
++--------+--------+--------+--------+
+|                                   |
+|          data octets ...          |
++-----------------------------------+
+```
+
+Voici comment décoder n'importe quel schéma de ce type sans jamais te tromper :
+
+1. **Chaque ligne mesure exactement 32 bits (4 octets)**, numérotés de gauche à droite de `0` (bit de poids fort) à `31` (bit de poids faible).
+2. **La largeur d'une case donne la taille du champ en bits.** Ici `Source Port` occupe les bits 0 à 15 (16 bits, donc 2 octets, soit un entier de `0` à `65 535`). `Destination Port` occupe les bits 16 à 31 (16 bits également).
+3. **Le nombre de lignes donne la taille totale de l'en-tête.** Deux lignes de 4 octets = **8 octets** au total pour tout l'en-tête UDP.
+4. **L'ordre des octets sur le réseau (*network byte order*) est toujours *big-endian*** : l'octet le plus significatif est transmis en premier (à gauche). Par exemple, le port `443` (`0x01BB` en hexadécimal) s'écrit `01 bb` sur le câble, jamais `bb 01`.
+
+## comment lire une RFC sans s'endormir
+
+Une RFC moderne comme TLS 1.3 (RFC 8446) ou HTTP/1.1 (RFC 9112) dépasse cent pages. Personne ne la lit de la ligne 1 à la dernière page comme un roman. Utilise cette méthode en cinq étapes :
+
+1. **Vérifier le statut et l'actualité** : regarde `Obsoleted by`, `Updates` et la date de publication.
+2. **Lire l'Abstract (résumé) et l'Introduction (section 1)** : en une page, tu sais quel problème la RFC résout et ce qu'elle laisse volontairement hors périmètre.
+3. **Sauter à la section de format des messages ou à la machine à états** : c'est là que se trouvent les diagrammes 32 bits, les champs et les codes de statut.
+4. **Chercher par mot-clé (`Ctrl+F`)** sur le nom exact d'un champ, d'un code d'erreur ou d'un `MUST` précis.
+5. **Toujours lire `Security Considerations`** : imposée par l'IETF sur toutes les RFC modernes, cette section détaille les menaces connues, les erreurs de mise en œuvre fréquentes et les contre-mesures recommandées. C'est une mine d'or pour les analystes sécurité.
+
+## démonstration : décoder un en-tête UDP brut avec la RFC 768
+
+Supposons que tu captures ces 13 octets hexadécimaux correspondant à un datagramme UDP complet :
+
+```text
+c4 94 00 35 00 0d a1 b2 48 45 4c 4c 4f
+```
+
+En appliquant directement le diagramme 32 bits de la RFC 768 :
+
+- **Octets 0–1 (`c4 94`)** : `Source Port` en big-endian = `0xc494` = `50 324`.
+- **Octets 2–3 (`00 35`)** : `Destination Port` = `0x0035` = `53` (DNS).
+- **Octets 4–5 (`00 0d`)** : `Length` = `0x000d` = `13` octets (8 octets d'en-tête + 5 octets de données).
+- **Octets 6–7 (`a1 b2`)** : `Checksum` = `0xa1b2`.
+- **Octets 8–12 (`48 45 4c 4c 4f`)** : la charge utile en ASCII, soit `HELLO`.
+
+Grâce à un diagramme de huit lignes dans la RFC 768, tu viens de décoder un vrai datagramme binaire à la main.
+
+## à toi de jouer
+
+Commence par vérifier ta maîtrise du vocabulaire normatif de la RFC 2119.
+
+<MatchPairs
+  id="m1-l7-rfc2119"
+  title="Le sens exact des mots-clés RFC 2119"
+  task="Associe chaque mot-clé en majuscules à son niveau d'obligation."
+  pairs={[
+    { "left": "MUST / REQUIRED", "right": "Exigence absolue, aucune exception tolérée" },
+    { "left": "MUST NOT", "right": "Interdiction absolue" },
+    { "left": "SHOULD / RECOMMENDED", "right": "Forte recommandation, dérogation uniquement pour raison valable et maîtrisée" },
+    { "left": "MAY / OPTIONAL", "right": "Entièrement facultatif selon le choix de l'implémentation" }
+  ]}
+  explanation="Les mots-clés RFC 2119 / RFC 8174 (en majuscules uniquement) suppriment toute ambiguïté sur ce qui est obligatoire, recommandé ou optionnel."
+/>
+
+Passe maintenant à la pratique en Python : exécute le décodeur d'en-tête UDP ci-dessous (basé sur la RFC 768 et l'ordre *big-endian* `>` de `struct.unpack`), puis essaie de changer les octets du port destination (`00 35`) en `01 bb` (443) ou `00 7b` (123, NTP) pour observer le décodage en direct.
+
+<CodePlayground
+  language="python"
+  starterCode={`import struct
+
+# Datagramme UDP brut : 8 octets d'en-tête (RFC 768) + charge utile "HELLO"
+trame_hex = "c4 94 00 35 00 0d a1 b2 48 45 4c 4c 4f"
+octets = bytes.fromhex(trame_hex)
+
+# ">HHHH" : big-endian (>), quatre entiers non signés de 16 bits (H)
+sport, dport, longueur, checksum = struct.unpack(">HHHH", octets[:8])
+payload = octets[8:]
+
+print(f"Port source      : {sport}")
+print(f"Port destination : {dport}")
+print(f"Longueur totale  : {longueur} octets (réelle : {len(octets)})")
+print(f"Checksum         : 0x{checksum:04x}")
+print(f"Charge utile     : {payload.decode('ascii', errors='replace')}")
+`}
+/>
+
+## les pièges
+
+- **Lire une vieille RFC déjà remplacée sans vérifier `Obsoleted by`.** Par exemple, lire la RFC 2616 pour HTTP/1.1 (obsolète depuis 2014, puis remplacée à nouveau par les RFC 9110 à 9112 en 2022) expose à apprendre des règles corrigées depuis longtemps.
+- **Prendre une RFC *Informational* ou *Experimental* pour une norme obligatoire.** L'IETF publie aussi des documents informatifs, historiques, voire humoristiques (les fameuses RFC du 1er avril comme la RFC 1149 sur IP par pigeons voyageurs). Vérifie toujours la ligne `Category`.
+- **Confondre `should` en minuscules et `SHOULD` en majuscules.** Depuis la RFC 8174, seuls les mots en majuscules portent la force normative BCP 14.
+- **Oublier l'ordre des octets réseau (*big-endian*).** Les processeurs x86-64 et ARM de nos machines travaillent en *little-endian* en mémoire, mais sur le câble réseau tous les champs multi-octets des RFC IETF sont en *big-endian*. C'est pour cela qu'on utilise `>` dans `struct.unpack(">HHHH", ...)` en Python ou `ntohs()` / `htons()` en C.
+- **Zapper la section `Security Considerations`.** Beaucoup de lecteurs s'arrêtent aux formats de paquets et ratent les pages les plus utiles sur les attaques connues contre le protocole.
+
+## pour aller plus loin
+
+<ExternalLink href="https://datatracker.ietf.org/doc/html/rfc2119" description="La référence BCP 14 définissant MUST, MUST NOT, SHOULD, SHOULD NOT et MAY">RFC 2119 : mots-clés normatifs</ExternalLink>
+
+<ExternalLink href="https://datatracker.ietf.org/doc/html/rfc8174" description="Mise à jour de la RFC 2119 précisant l'usage strict des majuscules">RFC 8174 : ambiguïté des majuscules/minuscules</ExternalLink>
+
+<ExternalLink href="https://datatracker.ietf.org/doc/html/rfc768" description="L'une des RFC les plus courtes et lisibles d'Internet : 3 pages pour spécifier tout UDP">RFC 768 : User Datagram Protocol (UDP)</ExternalLink>
+
+<ExternalLink href="https://www.rfc-editor.org/" description="Le portail officiel de recherche et d'errata de toutes les RFC">RFC Editor</ExternalLink>
+
+## quiz
+
+<QuizGroup>
+  <Quiz id="m1-l7-q1" question="Une norme réseau évolue et corrige un protocole décrit dans une RFC publiée dix ans plus tôt. Comment l'IETF procède-t-elle ?" options={["Elle modifie directement le texte de l'ancienne RFC en conservant son numéro", "Elle publie une nouvelle RFC avec un nouveau numéro qui indique « Obsoletes » ou « Updates » envers l'ancienne", "Elle supprime l'ancienne RFC d'Internet", "Elle demande à l'IEEE de reprendre le document"]} correct={1} explanation="Une RFC publiée est immuable. Les évolutions prennent toujours la forme d'une nouvelle RFC qui remplace (Obsoletes) ou complète (Updates) la précédente." />
+  <Quiz id="m1-l7-q2" question="Dans une RFC conforme à BCP 14 (RFC 2119 / RFC 8174), quelle est la signification exacte du mot-clé SHOULD ?" options={["Une option entièrement libre sans recommandation particulière", "Une obligation absolue sans aucune exception", "Une forte recommandation dont on ne doit s'écarter qu'avec une raison valable après en avoir mesuré les conséquences", "Une interdiction absolue"]} correct={2} explanation="MUST indique une exigence absolue, MAY une option libre, et SHOULD une recommandation forte à suivre sauf raison solide et documentée." />
+  <Quiz id="m1-l7-q3" question="Quelle précision la RFC 8174 a-t-elle apportée à la RFC 2119 ?" options={["Elle a supprimé le mot-clé MAY", "Seules les occurrences écrites entièrement en MAJUSCULES (MUST, SHOULD, MAY) ont valeur normative", "Elle a imposé que les RFC soient écrites en français", "Elle a remplacé les diagrammes 32 bits par des images PNG"]} correct={1} explanation="La RFC 8174 lève toute ambiguïté : « should » en minuscules dans une explication n'a pas la force normative de « SHOULD » en majuscules." />
+  <Quiz id="m1-l7-q4" question="Que signifie le bandeau « Obsoleted by RFC 9293 » en haut de la RFC 793 ?" options={["La RFC 793 vient d'être validée comme nouvelle norme", "La RFC 793 a été intégralement remplacée par la RFC 9293, qu'il faut lire à la place", "La RFC 9293 est un brouillon abandonné", "La RFC 793 contient uniquement des blagues du 1er avril"]} correct={1} explanation="Obsoleted by signale qu'une RFC plus récente remplace intégralement le document consulté." />
+  <Quiz id="m1-l7-q5" question="Dans un diagramme ASCII d'en-tête de RFC gradué de 0 à 31 bits, combien d'octets représente une ligne complète ?" options={["2 octets", "4 octets", "8 octets", "32 octets"]} correct={1} explanation="Un octet contient 8 bits : 32 bits par ligne correspondent donc exactement à 4 octets." />
+  <Quiz id="m1-l7-q6" question="Dans quel ordre des octets (endianness) sont encodés les entiers multi-octets des protocoles Internet sur le réseau ?" options={["Little-endian (octet de poids faible en premier)", "Big-endian (octet de poids fort en premier, dit network byte order)", "L'ordre dépend du système d'exploitation qui envoie le paquet", "Toujours encodés en texte décimal ASCII"]} correct={1} explanation="Les protocoles IETF utilisent l'ordre réseau big-endian : le port 443 (0x01BB) est toujours transmis 0x01 puis 0xBB." />
+</QuizGroup>
+
+## à retenir
+
+- Une **RFC** publiée est **immuable** : vérifie toujours son **statut** (`Standards Track`, `BCP`, `Informational`, `Historic`), son bandeau `Obsoleted by`, `Updates` et ses **Errata** avant de t'y fier.
+- Les mots-clés **RFC 2119 / RFC 8174** n'ont valeur normative qu'**en MAJUSCULES** : `MUST` / `MUST NOT` (absolu), `SHOULD` / `SHOULD NOT` (forte recommandation), `MAY` (facultatif).
+- Un diagramme d'en-tête RFC fait **32 bits (4 octets) par ligne**, encodés sur le fil en **big-endian** (*network byte order*).
+- Ne lis pas une RFC comme un roman : résume le problème avec l'Abstract, va au format des messages ou à la machine à états, cherche par mots-clés et lis toujours **`Security Considerations`**.
+- Tu as maintenant toutes les clés du module 1 pour attaquer le bilan et cartographier ton propre réseau !

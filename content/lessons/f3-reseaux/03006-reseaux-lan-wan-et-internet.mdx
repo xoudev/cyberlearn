@@ -1,0 +1,201 @@
+---
+refCode: CL-LSN-03006-V01
+slug: reseaux-lan-wan-et-internet
+title: "LAN, WAN et Internet : qui possède quoi et comment tout se relie"
+description: "Comprendre les échelles de réseaux (PAN, LAN, MAN, WAN), l'organisation réelle d'Internet en systèmes autonomes, la hiérarchie des opérateurs Tier 1/2/3, le transit, le peering et les points d'échange (IXP)."
+category: NETWORK
+difficulty: BEGINNER
+estimatedMinutes: 40
+xpReward: 250
+prerequisites: ["CL-LSN-03005-V01"]
+---
+
+On représente souvent Internet par un nuage sur les schémas. Ce nuage est commode pour simplifier un dessin, mais il entretient une idée fausse : celle d'une entité unique, abstraite et appartenant à un organisme central. En réalité, Internet n'est rien d'autre qu'un **réseau de réseaux** : plus de 75 000 réseaux indépendants, gérés par des opérateurs, des universités, des hébergeurs et des entreprises, qui ont choisi d'interconnecter leurs routeurs pour échanger du trafic IP.
+
+## objectifs
+
+À la fin de cette leçon, tu sais :
+
+- distinguer les grandes portées géographiques de réseaux : PAN, LAN, WLAN, MAN et WAN ;
+- expliquer ce qu'est un **système autonome** (AS) et à quoi sert son numéro (ASN) dans le routage mondial ;
+- différencier les opérateurs **Tier 1**, **Tier 2** et **Tier 3**, ainsi que les deux modèles économiques d'interconnexion : **transit** et **peering** ;
+- expliquer le rôle des **points d'échange Internet (IXP)**, des câbles sous-marins et des réseaux de diffusion de contenu (CDN) ;
+- suivre concrètement le chemin d'un paquet hors de ton LAN grâce à `traceroute` et identifier les réseaux traversés.
+
+## pourquoi ça compte
+
+Quand un site hébergé à Francfort répond en 18 millisecondes depuis Paris, alors qu'un serveur situé à deux rues de chez toi met parfois 40 millisecondes parce que le trafic fait un détour par Londres ou Amsterdam, la raison ne se trouve ni dans ton ordinateur ni dans ton Wi-Fi : elle tient aux accords d'interconnexion entre opérateurs.
+
+Pour un administrateur système, un ingénieur réseau ou un analyste sécurité, savoir comment Internet est assemblé permet de lire un `traceroute` sans se tromper, de comprendre ce qu'est un numéro d'AS lors d'une enquête sur une adresse IP malveillante, de diagnostiquer une congestion chez un transitaire et de saisir pourquoi une erreur de routage BGP chez un seul opérateur peut couper l'accès à des services majeurs pendant plusieurs heures.
+
+## des réseaux à toutes les échelles
+
+On classe d'abord les réseaux selon leur **portée géographique** et leur **périmètre administratif** (qui possède et contrôle l'infrastructure).
+
+| Sigle | Nom | Portée typique | Exemples concrets |
+| --- | --- | --- | --- |
+| **PAN** | Personal Area Network | Quelques mètres (autour d'une personne) | Écouteurs Bluetooth, partage de connexion USB, montre connectée |
+| **LAN** | Local Area Network | Une pièce, un logement, un immeuble ou un campus | Réseau Ethernet de ton domicile, réseau câblé d'un lycée ou d'une PME |
+| **WLAN** | Wireless LAN | Même portée qu'un LAN, sur support radio | Réseau Wi-Fi domestique ou d'entreprise (IEEE 802.11) |
+| **MAN** | Metropolitan Area Network | Une ville ou une agglomération (quelques dizaines de km) | Boucle fibre optique municipale reliant plusieurs hôpitaux ou campus |
+| **WAN** | Wide Area Network | Pays, continents, planète | Liaison inter-sites Paris–Marseille, réseau d'un opérateur télécom, et Internet lui-même |
+
+### ce qui distingue vraiment un LAN d'un WAN
+
+La distance géographique n'est pas le seul critère. La différence opérationnelle majeure est la **propriété du lien** :
+
+- dans un **LAN**, tu possèdes (ou ton organisation possède) l'ensemble des câbles, des switchs et des bornes Wi-Fi. Les débits sont élevés (1 Gbit/s, 10 Gbit/s ou plus), la latence est inférieure à la milliseconde et tu ne paies pas au gigaoctet transféré ;
+- dans un **WAN**, tu ne peux pas creuser les trottoirs entre deux villes pour poser ta propre fibre. Tu loues donc de la connectivité à un ou plusieurs **opérateurs télécoms** (fibre dédiée, MPLS, lien 4G/5G ou accès Internet + tunnel VPN). La latence est dictée par la distance physique (la lumière parcourt environ 200 km par milliseconde dans une fibre optique) et par les équipements intermédiaires traversés.
+
+## Internet : un assemblage de systèmes autonomes (AS)
+
+Comment plus de 75 000 réseaux gérés par des organisations concurrentes réussissent-ils à s'échanger des paquets sans chef d'orchestre unique ?
+
+Chaque grand réseau doté de sa propre politique de routage (un opérateur comme Orange ou Free, un fournisseur cloud comme OVHcloud ou AWS, une grande université, un réseau de recherche comme RENATER) constitue un **Système Autonome** (*Autonomous System*, abrégé **AS**).
+
+Chaque AS reçoit un identifiant mondial unique, son **ASN** (*Autonomous System Number*), attribué par le registre régional (le **RIPE NCC** en Europe). Par exemple, `AS3215` identifie Orange France, `AS12322` identifie Free (Proxad), `AS16276` identifie OVHcloud et `AS13335` identifie Cloudflare.
+
+À l'intérieur de son propre réseau, un AS route ses paquets comme il l'entend (souvent avec OSPF). **Entre deux AS différents**, les routeurs de bordure échangent leurs routes grâce à un seul protocole mondial : **BGP** (*Border Gateway Protocol*), que tu étudieras au module 6.
+
+<Diagram caption="Interconnexion de systèmes autonomes via transit et point d'échange (IXP)">
+flowchart LR
+  HOME["Ton LAN domestique"] --> FAI["FAI local · Tier 3 (ex. AS12322)"]
+  FAI -->|"Transit payant"| T2["Opérateur régional · Tier 2"]
+  T2 -->|"Transit payant"| T1A["Opérateur mondial · Tier 1 A"]
+  T1A ---|"Peering gratuit"| T1B["Opérateur mondial · Tier 1 B"]
+  FAI ---|"Peering via IXP (ex. France-IX)"| CDN["Hébergeur / CDN (ex. AS16276)"]
+  T1B --> SRV["Serveur distant"]
+</Diagram>
+
+## transit, peering et hiérarchie des opérateurs
+
+Relier deux systèmes autonomes suppose un accord commercial et technique. Deux grands mécanismes existent :
+
+### le transit IP (client vers fournisseur)
+
+Dans un accord de **transit**, un réseau A paie un opérateur B pour que B achemine son trafic vers **le reste d'Internet** (toutes les destinations que B connaît, y compris celles d'autres opérateurs). C'est exactement ce que tu fais en tant que particulier : tu paies ton fournisseur d'accès Internet (FAI), qui te vend du transit vers toute la planète. De même, une PME ou un petit opérateur régional paie un ou deux grands opérateurs en amont pour atteindre le monde entier.
+
+### le peering (échange direct entre pairs)
+
+Imaginons un FAI français dont les abonnés regardent chaque soir des centaines de gigabits par seconde de vidéos hébergées chez un grand fournisseur de contenu ou un hébergeur. Si tout ce trafic passait par un transitaire payant intermédiaire, les deux parties paieraient cher pour faire un détour inutile.
+
+Elles concluent alors un accord de **peering** : elles relient leurs routeurs directement et échangent **gratuitement** (ou à coûts partagés) le trafic destiné **uniquement à leurs clients respectifs**, sans donner accès au reste d'Internet.
+
+### les trois niveaux d'opérateurs (Tier 1, Tier 2, Tier 3)
+
+Cette économie dessine une hiérarchie informelle à trois étages :
+
+- **opérateurs Tier 1** : une quinzaine de géants mondiaux qui possèdent d'immenses dorsales transcontinentales et câbles sous-marins (comme Cogent, Lumen, NTT, Telia/Arelion, Tata, Orange International Carriers). Leur définition exacte est simple : **un Tier 1 n'achète de transit à personne**. Il atteint l'intégralité d'Internet uniquement grâce à ses accords de peering directs avec tous les autres Tier 1 ;
+- **opérateurs Tier 2** : grands opérateurs nationaux ou régionaux qui pratiquent beaucoup de peering (souvent pour 70 à 90 % de leur trafic) mais achètent encore du transit à un ou plusieurs Tier 1 pour joindre le reste du monde ;
+- **opérateurs Tier 3 (FAI d'accès)** : fournisseurs qui livrent la « dernière ligne droite » (fibre FTTH, câble, 4G/5G) jusqu'aux particuliers et aux entreprises, et achètent leur transit à des Tier 2 ou Tier 1.
+
+## les points d'échange (IXP), les câbles sous-marins et les CDN
+
+### les points d'échange Internet (IXP)
+
+Si 400 réseaux devaient tirer chacun un câble dédié vers les 399 autres pour faire du peering, ce serait un maillage complet impossible à payer. Pour résoudre ce problème, il existe des **points d'échange Internet** (**IXP**, *Internet Exchange Points*) : d'immenses infrastructures de **commutation de couche 2** (des switchs très haute capacité hébergés dans des datacenters neutres) où chaque membre branche son routeur de bordure.
+
+Une fois raccordé au switch d'un IXP comme **France-IX** (Paris et Marseille), **DE-CIX** (Francfort) ou **AMS-IX** (Amsterdam), un opérateur peut établir des sessions de peering BGP avec des centaines d'autres réseaux à travers un seul port physique. Résultat : le trafic reste local (un échange entre deux opérateurs français reste à Paris au lieu de transiter par un autre pays), la latence chute et le coût de transit baisse drastiquement.
+
+### les câbles sous-marins : la colonne vertébrale physique
+
+Contrairement à une croyance tenace, les satellites ne transportent qu'une infime fraction du trafic intercontinental. **Plus de 98 % du trafic Internet international** traverse les océans dans des **câbles sous-marins en fibre optique**, posés sur les fonds marins par des navires câbliers spécialisés et capables de débiter plusieurs centaines de térabits par seconde par câble. La ville de Marseille est ainsi devenue l'un des principaux carrefours mondiaux d'atterrissement de câbles reliant l'Europe à l'Afrique, au Moyen-Orient et à l'Asie.
+
+### les CDN : rapprocher le contenu de l'utilisateur
+
+Un **CDN** (*Content Delivery Network*, comme Cloudflare, Fastly ou Akamai) installe des grappes de serveurs de cache dans des centaines de villes, directement raccordés aux IXP et parfois même installés à l'intérieur des réseaux des FAI. Quand tu télécharges une vidéo, une mise à jour système ou les images d'un grand site, les paquets ne traversent pas l'Atlantique : ils proviennent d'un serveur situé à quelques dizaines de kilomètres de chez toi.
+
+<Callout type="warning">
+Un réseau peut être physiquement tout proche de toi et pourtant présenter une latence médiocre si les deux opérateurs refusent de faire du peering ensemble (effet « trombone » : le trafic part jusqu'à Francfort ou Londres chez un transitaire commun avant de revenir en France).
+</Callout>
+
+## démonstration : suivre un paquet de son LAN jusqu'à Internet
+
+La commande `traceroute` (ou `mtr`, qui combine `ping` et `traceroute` en continu) révèle chaque routeur traversé entre ton poste et une destination distante, en augmentant progressivement le TTL de 1 en 1.
+
+```bash
+traceroute -n -A 1.1.1.1
+```
+
+```text
+traceroute to 1.1.1.1 (1.1.1.1), 30 hops max, 60 byte packets
+ 1  192.168.1.1     [*]        0.52 ms   0.48 ms   0.45 ms
+ 2  82.64.0.254     [AS12322]  4.12 ms   4.05 ms   3.98 ms
+ 3  194.149.169.10  [AS12322]  6.85 ms   6.70 ms   6.72 ms
+ 4  37.49.236.120   [AS51706]  7.40 ms   7.38 ms   7.42 ms
+ 5  1.1.1.1         [AS13335]  7.91 ms   7.88 ms   7.85 ms
+```
+
+Lis cette sortie saut par saut :
+
+- **Saut 1 (`192.168.1.1`)** : ta box locale. Tu es encore dans ton LAN (moins d'une milliseconde).
+- **Sauts 2 et 3 (`AS12322`)** : tu entres dans le réseau d'accès puis le cœur de ton FAI (ici Free).
+- **Saut 4 (`AS51706`)** : la traversée du point d'échange **France-IX** à Paris (`37.49.236.x`).
+- **Saut 5 (`1.1.1.1`, `AS13335`)** : le serveur Cloudflare raccordé directement au même point d'échange. Total : moins de 8 millisecondes, sans jamais payer un transitaire Tier 1.
+
+Et pour interroger le propriétaire d'une adresse IP ou d'un ASN, un analyste utilise `whois` :
+
+```bash
+whois AS13335 | grep -E '^(ASName|OrgName|Country)'
+```
+
+```text
+ASName:         CLOUDFLARENET
+OrgName:        Cloudflare, Inc.
+Country:        US
+```
+
+## à toi de jouer
+
+Explore un chemin réseau complet dans le terminal ci-dessous : vérifie d'abord la route de sortie de ton LAN, lance un `traceroute` avec les numéros d'AS vers `1.1.1.1`, puis identifie l'organisation derrière l'ASN final avec `whois`.
+
+<SimulatedTerminal
+  shell="bash"
+  scenario="network-recon"
+  title="Tracer un paquet du LAN jusqu'à un AS distant"
+  commands={{
+    "traceroute -n -A 1.1.1.1": "traceroute to 1.1.1.1 (1.1.1.1), 30 hops max, 60 byte packets\n 1  192.168.1.1     [*]        0.52 ms   0.48 ms   0.45 ms\n 2  82.64.0.254     [AS12322]  4.12 ms   4.05 ms   3.98 ms\n 3  194.149.169.10  [AS12322]  6.85 ms   6.70 ms   6.72 ms\n 4  37.49.236.120   [AS51706]  7.40 ms   7.38 ms   7.42 ms\n 5  1.1.1.1         [AS13335]  7.91 ms   7.88 ms   7.85 ms",
+    "whois AS13335": "ASNumber:       13335\nASName:         CLOUDFLARENET\nOrgName:        Cloudflare, Inc.\nCountry:        US",
+  }}
+  expectedCommands={["ip route", "traceroute -n -A 1.1.1.1", "whois AS13335"]}
+  hints={[
+    "ip route te montre la passerelle de sortie de ton LAN.",
+    "Lance traceroute -n -A 1.1.1.1 pour voir chaque saut et son numéro d'AS.",
+    "Interroge ensuite whois AS13335 pour identifier le propriétaire de l'AS destination.",
+  ]}
+/>
+
+## les pièges
+
+- **Croire qu'Internet passe majoritairement par satellite.** Plus de 98 % du trafic international circule dans des câbles sous-marins en fibre optique, bien plus rapides, moins chers et à plus faible latence que les satellites géostationnaires.
+- **Confondre transit et peering.** En transit, un réseau paie son fournisseur pour atteindre **tout Internet**. En peering, deux réseaux échangent directement et en général gratuitement **uniquement le trafic de leurs propres clients**.
+- **Interpréter des étoiles `* * *` dans `traceroute` comme une panne.** Beaucoup de routeurs cœur de réseau limitent ou bloquent les réponses ICMP Time Exceeded pour protéger leur processeur. Si les sauts suivants répondent normalement et que la destination est atteinte, les étoiles sur un saut intermédiaire ne signalent aucune perte réelle sur ton trafic.
+- **Confondre un IXP avec un routeur géant.** Un point d'échange Internet est fondamentalement une infrastructure de **commutation de couche 2** sur laquelle les routeurs de bordure des membres se connectent pour établir leurs sessions BGP entre eux.
+- **Penser que le chemin aller et le chemin retour sont forcément identiques.** Sur Internet, le routage est **asymétrique** par défaut : tes paquets peuvent partir par un lien de peering et revenir par un autre transitaire selon les politiques BGP de chaque AS.
+
+## pour aller plus loin
+
+<ExternalLink href="https://www.submarinecablemap.com/" description="Carte interactive maintenue par TeleGeography des câbles sous-marins en fibre optique dans le monde">Carte mondiale des câbles sous-marins</ExternalLink>
+
+<ExternalLink href="https://www.peeringdb.com/" description="Base de données publique des systèmes autonomes, points d'échange (IXP) et politiques de peering">PeeringDB : annuaire mondial du peering</ExternalLink>
+
+<ExternalLink href="https://www.ripe.net/manage-ips-and-asns/as-numbers" description="Documentation du RIPE NCC sur les numéros de systèmes autonomes en Europe">RIPE NCC : les numéros d'AS</ExternalLink>
+
+## quiz
+
+<QuizGroup>
+  <Quiz id="m1-l6-q1" question="Au-delà de la distance géographique, qu'est-ce qui distingue principalement un LAN d'un WAN ?" options={["Un LAN utilise uniquement IPv4 et un WAN uniquement IPv6", "Un LAN appartient et est administré directement par son organisation, tandis qu'un WAN s'appuie sur des liaisons louées à des opérateurs télécoms", "Un LAN ne fonctionne qu'en Wi-Fi", "Un WAN ne peut pas transporter de trafic TCP"]} correct={1} explanation="Sur un LAN tu contrôles les câbles, les switchs et la bande passante. Sur un WAN, tu loues de la connectivité à travers l'infrastructure d'opérateurs." />
+  <Quiz id="m1-l6-q2" question="Qu'est-ce qu'un Système Autonome (AS) sur Internet ?" options={["Un ordinateur qui démarre sans écran ni clavier", "Un ensemble de réseaux IP sous une même administration et une politique de routage unifiée, identifié par un ASN unique", "Un câble sous-marin reliant deux continents", "Un pare-feu domestique"]} correct={1} explanation="Un AS est un réseau indépendant (FAI, hébergeur, université, grande entreprise) identifié par un numéro unique (ASN) et qui échange ses routes via BGP." />
+  <Quiz id="m1-l6-q3" question="Quelle caractéristique définit exactement un opérateur Tier 1 ?" options={["C'est le premier opérateur créé dans un pays", "Il atteint l'intégralité d'Internet uniquement par des accords de peering, sans jamais acheter de transit à un autre opérateur", "Il vend uniquement des abonnements fibre aux particuliers", "Il gère les noms de domaine en .fr"]} correct={1} explanation="Un opérateur Tier 1 n'achète de transit à personne : il échange ses routes en peering avec tous les autres Tier 1 pour couvrir tout Internet." />
+  <Quiz id="m1-l6-q4" question="Quelle est la différence entre le peering et le transit IP ?" options={["Le peering est réservé au Wi-Fi et le transit à la fibre", "Le transit donne accès à tout Internet moyennant paiement, tandis que le peering échange directement le trafic entre deux réseaux et leurs clients respectifs", "Le peering chiffre automatiquement les paquets et le transit non", "Il n'y a aucune différence, ce sont deux synonymes"]} correct={1} explanation="Le peering limite l'échange aux réseaux des deux pairs (souvent sans frais d'échange), alors que le transit achète l'accès à l'ensemble de la table de routage d'Internet." />
+  <Quiz id="m1-l6-q5" question="Quel est le rôle d'un point d'échange Internet (IXP) comme France-IX ou DE-CIX ?" options={["Héberger les bases de données de tous les sites web d'un pays", "Fournir une infrastructure de commutation commune où de nombreux opérateurs et hébergeurs raccordent leurs routeurs pour faire du peering localement", "Fabriquer des cartes réseau Ethernet", "Bloquer les courriels indésirables au niveau national"]} correct={1} explanation="Un IXP mutualise une plateforme de couche 2 dans des datacenters neutres pour permettre à des centaines d'AS d'échanger leur trafic localement à moindre coût et faible latence." />
+  <Quiz id="m1-l6-q6" question="Dans un traceroute vers 1.1.1.1, le saut 3 affiche * * * mais les sauts 4 et 5 répondent en 8 ms. Quelle conclusion en tirer ?" options={["La connexion vers 1.1.1.1 est coupée au saut 3", "Le routeur du saut 3 achemine bien les paquets mais ne répond pas aux sondes ICMP Time Exceeded ; le trafic arrive normalement", "Ta carte réseau perd 100 % des paquets", "Le protocole DNS est en panne"]} correct={1} explanation="De nombreux routeurs opérateurs filtrent ou limitent les réponses ICMP vers eux-mêmes tout en transférant normalement le trafic vers les sauts suivants." />
+</QuizGroup>
+
+## à retenir
+
+- Les réseaux s'échelonnent du **PAN** (quelques mètres) au **LAN/WLAN** (local, géré par toi), au **MAN** (métropolitain) et au **WAN** (longue distance via opérateurs).
+- **Internet** est une fédération de plus de 75 000 **Systèmes Autonomes (AS)** identifiés par un **ASN** et reliés entre eux par **BGP**.
+- Deux réseaux s'interconnectent par **transit** (payant, accès à tout Internet) ou par **peering** (échange direct du trafic de leurs clients, souvent gratuit).
+- Les **Tier 1** n'achètent de transit à personne ; les **IXP** (France-IX, DE-CIX, AMS-IX) permettent aux opérateurs et **CDN** d'échanger leur trafic localement via une infrastructure commune ; plus de 98 % du trafic intercontinental passe par des **câbles sous-marins**.
+- `traceroute -n -A` et `whois` permettent de suivre concrètement les systèmes autonomes traversés par tes paquets.

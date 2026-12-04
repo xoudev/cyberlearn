@@ -1,0 +1,247 @@
+---
+refCode: CL-LSN-03002-V01
+slug: reseaux-modele-osi
+title: "Le modèle OSI : sept couches pour comprendre et diagnostiquer"
+description: "Maîtriser les sept couches du modèle OSI de la couche physique à la couche application, leur rôle exact, leurs protocoles phares et comment les utiliser pour isoler une panne réseau."
+category: NETWORK
+difficulty: BEGINNER
+estimatedMinutes: 45
+xpReward: 250
+prerequisites: ["CL-LSN-03001-V01"]
+---
+
+Envoyer une page web d'un serveur à ton navigateur met en jeu des problèmes radicalement différents : moduler un signal lumineux dans une fibre optique, repérer la bonne carte réseau sur un câble partagé, traverser douze routeurs à travers trois pays, réordonner des morceaux arrivés dans le désordre, chiffrer la conversation et enfin afficher du HTML. Si un seul bloc logiciel devait tout faire d'un coup, changer de carte Wi-Fi obligerait à réécrire le navigateur. Pour éviter ce cauchemar, les réseaux sont découpés en **couches**, et le vocabulaire universel pour en parler est le **modèle OSI**.
+
+## objectifs
+
+À la fin de cette leçon, tu sais :
+
+- nommer dans l'ordre les sept couches du modèle OSI, de la couche 1 (Physique) à la couche 7 (Application) ;
+- décrire le rôle précis de chaque couche et citer au moins deux exemples concrets de protocoles, formats ou équipements associés ;
+- expliquer le principe d'indépendance entre couches et la communication logique entre couches homologues ;
+- appliquer une méthode de diagnostic par couches (de bas en haut ou de haut en bas) pour localiser une panne réseau.
+
+## pourquoi ça compte
+
+Dans une équipe réseau, système ou SOC, personne ne dit « le truc qui s'occupe des câbles et des trames » : on dit « un problème de couche 2 », « un blocage L4 » ou « un pare-feu L7 ». Les fiches techniques des équipements, les tickets d'incident, les examens Network+ et CCNA et les rapports d'audit de sécurité utilisent tous la numérotation OSI de 1 à 7.
+
+Savoir placer instantanément un symptôme sur la bonne couche fait gagner des heures. Si un utilisateur signale que « le site de l'intranet ne s'affiche plus », le problème peut être un câble débranché (couche 1), un mauvais VLAN sur le port du switch (couche 2), une route absente (couche 3), un port TCP bloqué par un pare-feu (couche 4), un certificat TLS expiré (couche 6) ou une erreur 500 de l'application (couche 7). Sans grille de lecture structurée, on tâtonne au hasard ; avec le modèle OSI, on élimine méthodiquement chaque étage en quelques commandes.
+
+## l'idée centrale : découper en couches indépendantes
+
+Le modèle **OSI** (*Open Systems Interconnection*), publié en 1984 par l'ISO (norme ISO/IEC 7498), divise la communication réseau en **sept couches empilées**. Ce découpage suit trois règles simples mais puissantes :
+
+1. **Une responsabilité unique par couche.** Chaque couche résout un problème précis et ne se mêle pas de celui des autres.
+2. **Services vers le haut, appels vers le bas.** La couche N utilise les services offerts par la couche N-1 juste en dessous, et fournit un service plus abstrait à la couche N+1 juste au-dessus.
+3. **Remplacement indépendant.** On peut remplacer la couche 1 et la couche 2 (passer d'un câble Ethernet à du Wi-Fi ou à de la 5G) sans modifier une seule ligne de code dans IP, TCP ou ton navigateur.
+
+Quand deux machines communiquent, la couche 4 de l'émetteur discute **logiquement** avec la couche 4 du récepteur, mais physiquement les données descendent de la couche 7 à la couche 1 sur la machine source, voyagent sur le support matériel, puis remontent de la couche 1 à la couche 7 sur la machine destination.
+
+<Diagram caption="Les sept couches du modèle OSI et le sens de circulation">
+flowchart TD
+  L7["7 · Application : interface réseau des programmes (HTTP, DNS, SSH)"] --> L6["6 · Présentation : encodage, compression, chiffrement (UTF-8, TLS)"]
+  L6 --> L5["5 · Session : ouverture, maintien et reprise de dialogues"]
+  L5 --> L4["4 · Transport : ports, fiabilité, contrôle de flux (TCP, UDP)"]
+  L4 --> L3["3 · Réseau : adressage logique et routage entre réseaux (IP, ICMP)"]
+  L3 --> L2["2 · Liaison de données : trames, adresses MAC, accès au support (Ethernet, Wi-Fi)"]
+  L2 --> L1["1 · Physique : bits sur câble, fibre optique ou ondes radio"]
+</Diagram>
+
+## les sept couches en détail, de bas en haut
+
+On les étudie toujours de la couche 1 (la plus proche du matériel) à la couche 7 (la plus proche de l'utilisateur), parce que chaque étage s'appuie sur le précédent.
+
+### couche 1 : physique (Physical)
+
+La couche physique transporte des **bits bruts** (`0` et `1`) d'un point à un autre sous forme de tensions électriques (câble cuivre RJ45), d'impulsions lumineuses (fibre optique) ou d'ondes électromagnétiques (Wi-Fi, Bluetooth, 4G/5G).
+
+Elle ne connaît ni les adresses, ni les fichiers, ni même où commence un message. Elle définit les connecteurs, le brochage des câbles, la tension électrique, la modulation du signal, le débit binaire et le mode de transmission (unidirectionnel ou bidirectionnel). Les équipements typiques de couche 1 sont les câbles, les répéteurs, les convertisseurs de média (cuivre vers fibre) et les anciens concentrateurs (*hubs*). Un câble sectionné, un connecteur mal serti ou une carte réseau éteinte sont des pannes de couche 1.
+
+### couche 2 : liaison de données (Data Link)
+
+La couche liaison transforme le flux brut de bits de la couche 1 en blocs structurés appelés **trames** (*frames*), capables de circuler sur un **même réseau local** entre deux équipements directement reliés.
+
+Elle assure trois tâches essentielles :
+
+- **l'adressage physique**, grâce aux **adresses MAC** gravées sur chaque interface réseau (par exemple `08:00:27:4e:66:a1`), qui identifient une carte sur le segment local ;
+- **l'accès au support**, pour éviter que deux machines ne parlent en même temps sur un câble partagé ou un canal Wi-Fi ;
+- **la détection d'erreurs de transmission**, via un code de contrôle (FCS / CRC) placé à la fin de chaque trame : si un bit a basculé à cause d'une interférence, la trame est jetée immédiatement.
+
+Les normes phares sont **Ethernet** (IEEE 802.3), **Wi-Fi** (IEEE 802.11) et les **VLAN** (802.1Q). L'équipement emblématique de la couche 2 est le **commutateur** (*switch*), qui apprend quelles adresses MAC se trouvent derrière chacun de ses ports.
+
+### couche 3 : réseau (Network)
+
+Un réseau local ne suffit pas : il faut relier des milliers de réseaux locaux entre eux à l'échelle d'une entreprise ou de la planète. C'est le rôle de la couche réseau. Elle manipule des **paquets** (*packets*).
+
+Alors que la couche 2 ne voit que ses voisins immédiats sur le même lien, la couche 3 fournit :
+
+- **un adressage logique hiérarchique** (IPv4 comme `192.168.1.42` ou IPv6 comme `2001:db8::1`), qui indique à la fois le réseau de destination et la machine dans ce réseau ;
+- **le routage**, c'est-à-dire le choix du prochain saut (*next hop*) permettant d'acheminer un paquet d'un réseau à un autre jusqu'à sa destination finale.
+
+Les protocoles majeurs sont **IPv4**, **IPv6**, **ICMP** (utilisé par `ping` et `traceroute`) et les protocoles de routage comme **OSPF** ou **BGP**. L'équipement emblématique de la couche 3 est le **routeur**.
+
+### couche 4 : transport (Transport)
+
+Une fois qu'un paquet atteint la bonne machine grâce à la couche 3, encore faut-il savoir **à quel programme** sur cette machine il est destiné : ton navigateur, ton client SSH ou un serveur de base de données ? C'est le premier rôle de la couche transport, appelé **multiplexage**, grâce aux **numéros de ports**.
+
+Selon les besoins de l'application, la couche 4 propose deux approches contrastées :
+
+- **TCP** (orienté connexion, fiable) : découpe les données en **segments**, numérote chaque octet, réordonne ce qui arrive dans le désordre, retransmet tout segment perdu et adapte sa vitesse pour ne pas saturer le récepteur ni le réseau ;
+- **UDP** (sans connexion, léger) : envoie des **datagrammes** sans poignée de main ni retransmission, ce qui réduit au minimum la latence pour le DNS, la voix sur IP, la vidéo en direct ou le jeu en ligne.
+
+### couche 5 : session (Session)
+
+Dans le modèle OSI théorique, la couche session gère le cycle de vie d'un dialogue entre deux applications : ouverture de session, contrôle de qui parle (alternance), synchronisation par points de reprise (*checkpoints*) pour reprendre un long transfert interrompu sans tout recommencer depuis zéro, et fermeture ordonnée.
+
+Des mécanismes comme les appels de procédure distante (RPC), NetBIOS ou certains tunnels de session s'y rattachent. En pratique sur Internet, comme tu le verras dans la leçon suivante sur TCP/IP, les fonctions de la couche 5 sont le plus souvent intégrées directement dans les protocoles applicatifs ou les bibliothèques utilisées par les programmes.
+
+### couche 6 : présentation (Presentation)
+
+La couche présentation s'occupe de la **représentation des données** afin que deux systèmes différents (un serveur Linux x86-64 et un client mobile ARM, par exemple) interprètent le contenu de la même manière. Elle recouvre trois opérations :
+
+- **l'encodage et la sérialisation** : UTF-8, ASCII, JSON, XML, ASN.1 (utilisé dans les certificats X.509), ordre des octets ;
+- **la compression** : gzip, Brotli, formats d'images comme PNG ou JPEG ;
+- **le chiffrement et le déchiffrement** des données échangées (on place couramment TLS à cheval entre les couches 5, 6 et 7, même si sa logique de protection des données relève directement de la présentation).
+
+### couche 7 : application (Application)
+
+Attention à un faux ami tenace : la couche 7 n'est **pas** le logiciel Firefox ou l'icône sur ton bureau. La couche application regroupe les **protocoles réseau utilisés directement par les logiciels** pour rendre un service à l'utilisateur : **HTTP/HTTPS** pour le Web, **DNS** pour traduire un nom en adresse IP, **SMTP** et **IMAP** pour le courrier électronique, **SSH** pour l'accès distant sécurisé, **DHCP** pour obtenir automatiquement une configuration réseau.
+
+| Couche | Nom | Unité de données | Identifiant principal | Exemples |
+| --- | --- | --- | --- | --- |
+| 7 | Application | Données / Message | Nom de domaine, URI | HTTP, DNS, SSH, SMTP, IMAP |
+| 6 | Présentation | Données | Type MIME, encodage | UTF-8, JSON, gzip, TLS |
+| 5 | Session | Données | Identifiant de session | RPC, NetBIOS, sessions applicatives |
+| 4 | Transport | Segment (TCP) / Datagramme (UDP) | Port (0 à 65535) | TCP, UDP, QUIC |
+| 3 | Réseau | Paquet | Adresse IP (v4 / v6) | IPv4, IPv6, ICMP, OSPF |
+| 2 | Liaison de données | Trame | Adresse MAC | Ethernet (802.3), Wi-Fi (802.11), ARP |
+| 1 | Physique | Bit | Signal électrique / optique / radio | Câble Cat6, fibre monomode, ondes 5 GHz |
+
+<Callout type="success">
+Un moyen mnémotechnique courant en français pour retenir les sept couches de 1 à 7 (de bas en haut) : **P**our **L**e **R**éseau **T**out **S**e **P**asse **A**utomatiquement (Physique, Liaison, Réseau, Transport, Session, Présentation, Application).
+</Callout>
+
+## diagnostiquer une panne avec le modèle OSI
+
+La plus grande utilité quotidienne du modèle OSI est sa **méthode de dépannage**. Plutôt que de redémarrer des serveurs au hasard, tu choisis une direction :
+
+- **approche de bas en haut (*bottom-up*)** : idéale quand rien ne fonctionne sur un poste ou un serveur. Tu vérifies d'abord le lien physique (couche 1 : la diode est-elle allumée ? `LOWER_UP` ?), puis la liaison locale et la table des voisins (couche 2), puis l'adresse IP et la route vers la passerelle (couche 3), puis le port d'écoute (couche 4), et enfin le service applicatif (couche 7) ;
+- **approche diviser pour régner (*divide and conquer*)** : très utilisée par les administrateurs expérimentés. Tu commences directement à la couche 3 avec un `ping` vers une adresse IP connue. Si le `ping` passe, les couches 1, 2 et 3 fonctionnent toutes : tu remontes immédiatement vers 4 et 7 (pare-feu, DNS, serveur web). Si le `ping` échoue, tu redescends en 3, 2 et 1 (route, ARP, interface, câble).
+
+## démonstration : vérifier les couches 1 à 4 sur une machine Linux
+
+Imaginons un poste qui n'arrive plus à joindre un serveur interne `192.168.1.10` sur le port HTTP `80`. Voici la vérification ordonnée couche par couche.
+
+**Couches 1 et 2 : état physique de la carte et adresse MAC.**
+
+```bash
+ip link show
+```
+
+```text
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 state UNKNOWN
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 state UP
+    link/ether 08:00:27:4e:66:a1 brd ff:ff:ff:ff:ff:ff
+```
+
+Le drapeau `LOWER_UP` et `state UP` confirment la **couche 1** (le câble est branché et le signal est détecté). La ligne `link/ether 08:00:27:4e:66:a1` affiche l'adresse MAC de **couche 2** ainsi que la taille maximale d'une charge utile de trame (`mtu 1500`).
+
+**Couche 3 : adresse IP et table de routage.**
+
+```bash
+ip addr show eth0
+```
+
+```text
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 state UP
+    link/ether 08:00:27:4e:66:a1 brd ff:ff:ff:ff:ff:ff
+    inet 192.168.1.42/24 brd 192.168.1.255 scope global eth0
+```
+
+```bash
+ip route
+```
+
+```text
+default via 192.168.1.1 dev eth0
+192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.42
+```
+
+La machine a bien une adresse IPv4 (`192.168.1.42/24`) et une route par défaut vers la passerelle `192.168.1.1`. Un `ping -c 2 192.168.1.10` valide ensuite l'aller-retour IP (couche 3).
+
+**Couche 4 : ports en écoute sur la machine.**
+
+```bash
+ss -tlnp
+```
+
+```text
+State   Recv-Q  Send-Q  Local Address:Port   Peer Address:Port
+LISTEN  0       128     0.0.0.0:22           0.0.0.0:*
+LISTEN  0       511     0.0.0.0:80           0.0.0.0:*
+```
+
+La colonne `Local Address:Port` confirme qu'un processus écoute bien en TCP (`-t`) sur le port `80` (couche 4). En moins de trente secondes, quatre couches ont été prouvées saines.
+
+## à toi de jouer
+
+Remets d'abord les sept couches du modèle OSI dans l'ordre, de la couche 1 (la plus matérielle) à la couche 7 (la plus proche des logiciels).
+
+<PutInOrder
+  id="m1-l2-osi-order"
+  title="Les sept couches du modèle OSI"
+  task="Classe les couches de la couche 1 (Physique) à la couche 7 (Application)."
+  items={["Physique", "Liaison de données", "Réseau", "Transport", "Session", "Présentation", "Application"]}
+  explanation="De 1 à 7 : Physique (bits), Liaison de données (trames/MAC), Réseau (paquets/IP), Transport (segments/ports), Session, Présentation, Application."
+  hint="Commence par le support matériel (Physique) et termine par les protocoles des logiciels (Application)."
+/>
+
+Passe ensuite au terminal pour inspecter successivement la couche 2/3 (`ip addr`), le routage de couche 3 (`ip route`) et les ports TCP de couche 4 (`ss -tlnp`).
+
+<SimulatedTerminal
+  shell="bash"
+  scenario="network-recon"
+  title="Vérifier les couches 2, 3 et 4 sur Linux"
+  expectedCommands={["ip addr", "ip route", "ss -tlnp"]}
+  hints={[
+    "ip addr affiche les interfaces (couches 1 et 2) et leurs adresses IP (couche 3).",
+    "ip route montre la table de routage de couche 3 et la passerelle par défaut.",
+    "ss -tlnp liste les ports TCP en écoute (couche 4).",
+  ]}
+/>
+
+## les pièges
+
+- **Prendre le modèle OSI pour un code réellement implémenté couche par couche.** Le modèle OSI est un modèle de référence pédagogique et un vocabulaire commun. Dans un vrai système d'exploitation, personne ne sépare strictement une bibliothèque « couche 5 » d'une bibliothèque « couche 6 ». C'est le modèle TCP/IP (prochaine leçon) qui reflète l'implémentation réelle.
+- **Confondre la couche 7 avec l'application graphique.** Firefox, Thunderbird ou FileZilla ne sont pas la couche 7 : ce sont des logiciels utilisateurs qui s'appuient sur des protocoles de couche 7 (HTTP, IMAP, SFTP).
+- **Inverser les numéros des couches.** La couche 1 est toujours en bas (Physique) et la couche 7 toujours en haut (Application). Quand un collègue parle d'une attaque « L7 » (par exemple une saturation de requêtes HTTP), il vise la couche la plus haute ; une boucle « L2 » touche les switchs.
+- **Croire que chaque équipement n'appartient qu'à une seule couche.** Un équipement de couche 3 (un routeur) implémente forcément aussi les couches 1 et 2 sur ses interfaces pour envoyer des trames sur ses câbles. On classe un équipement d'après la **couche la plus élevée** qu'il inspecte pour prendre ses décisions.
+- **Sauter la vérification physique lors d'une panne.** Beaucoup d'heures se perdent à relire des règles de pare-feu alors qu'une interface est `DOWN` ou qu'un câble est branché sur le mauvais port du switch.
+
+## pour aller plus loin
+
+<ExternalLink href="https://www.iso.org/standard/20269.html" description="La référence officielle de la norme ISO/IEC 7498-1 qui définit le modèle OSI">Norme ISO/IEC 7498-1 (modèle OSI)</ExternalLink>
+
+<ExternalLink href="https://man7.org/linux/man-pages/man8/ip.8.html" description="Page de manuel officielle de la commande ip (interfaces, adresses, routes)">Page man d'ip (iproute2)</ExternalLink>
+
+<ExternalLink href="https://man7.org/linux/man-pages/man8/ss.8.html" description="Page de manuel de ss pour inspecter les sockets TCP et UDP">Page man de ss</ExternalLink>
+
+## quiz
+
+<QuizGroup>
+  <Quiz id="m1-l2-q1" question="Quelle couche du modèle OSI utilise les adresses MAC pour acheminer des trames sur un même réseau local ?" options={["Couche 1 : Physique", "Couche 2 : Liaison de données", "Couche 3 : Réseau", "Couche 4 : Transport"]} correct={1} explanation="La couche 2 (Liaison de données) encadre les bits en trames et utilise les adresses MAC pour communiquer entre équipements d'un même segment local." />
+  <Quiz id="m1-l2-q2" question="Quel est le rôle principal de la couche 3 (Réseau) ?" options={["Moduler les signaux lumineux dans la fibre optique", "Fournir un adressage logique (IP) et acheminer les paquets d'un réseau à un autre", "Garantir l'ordre des octets entre deux processus grâce aux ports", "Compresser et chiffrer le HTML"]} correct={1} explanation="La couche 3 gère les adresses IP et le routage entre réseaux distincts. Les ports relèvent de la couche 4 et les signaux de la couche 1." />
+  <Quiz id="m1-l2-q3" question="À quelle couche rattache-t-on les numéros de ports TCP et UDP qui permettent de diriger le trafic vers le bon programme sur une machine ?" options={["Couche 2 : Liaison de données", "Couche 3 : Réseau", "Couche 4 : Transport", "Couche 7 : Application"]} correct={2} explanation="Le multiplexage par ports (TCP et UDP) est une fonction clé de la couche 4 (Transport)." />
+  <Quiz id="m1-l2-q4" question="Un utilisateur ne peut plus ouvrir un site intranet par son nom, mais ping 192.168.10.25 vers l'adresse IP du serveur réussit. Que prouve immédiatement ce test ?" options={["Que le serveur web fonctionne parfaitement", "Que les couches 1, 2 et 3 fonctionnent jusqu'au serveur, et qu'il faut investiguer à partir de la couche 4 ou 7 (port, pare-feu, DNS, HTTP)", "Que la carte réseau du poste est défectueuse", "Que le câble Ethernet est débranché"]} correct={1} explanation="Un ping réussi valide l'accès physique (L1), la liaison locale (L2) et le routage IP (L3). Le blocage se situe au-dessus : port filtré (L4), résolution DNS ou service web (L7)." />
+  <Quiz id="m1-l2-q5" question="Parmi ces affirmations sur la couche 7 (Application), laquelle est exacte ?" options={["La couche 7 désigne le navigateur web installé sur le poste", "La couche 7 regroupe les protocoles réseau utilisés par les logiciels (HTTP, DNS, SSH, SMTP)", "La couche 7 est la couche la plus basse du modèle OSI", "La couche 7 remplace la couche 3 pour le routage Internet"]} correct={1} explanation="La couche 7 représente les protocoles d'application utilisés par les logiciels, et non les logiciels eux-mêmes." />
+  <Quiz id="m1-l2-q6" question="Un routeur prend ses décisions d'acheminement en lisant l'adresse IP de destination. Pourquoi dit-on que c'est un équipement de couche 3 même s'il possède des ports Ethernet ?" options={["Parce qu'il n'utilise pas Ethernet", "Parce qu'on classe un équipement selon la couche la plus élevée qu'il traite pour décider du devenir du trafic", "Parce que le modèle OSI interdit qu'un équipement touche plusieurs couches", "Parce qu'il fonctionne uniquement en Wi-Fi"]} correct={1} explanation="Un routeur implémente bien les couches 1 et 2 sur ses interfaces physiques, mais on le classe en couche 3 car il lit l'en-tête IP pour router les paquets." />
+</QuizGroup>
+
+## à retenir
+
+- Le modèle **OSI** découpe une communication réseau en **7 couches** indépendantes, de la couche 1 (**Physique**) à la couche 7 (**Application**).
+- Retiens le socle technique des quatre couches basses : **L1** bits et signaux, **L2** trames et adresses MAC (switch, Ethernet, Wi-Fi), **L3** paquets et adresses IP (routeur, ICMP), **L4** segments/datagrammes et ports (TCP, UDP).
+- Les couches hautes (**L5** Session, **L6** Présentation, **L7** Application) couvrent le dialogue, l'encodage/chiffrement et les protocoles des services (HTTP, DNS, SSH, SMTP).
+- La couche 7 désigne les **protocoles** utilisés par les programmes, pas les logiciels eux-mêmes.
+- En diagnostic, le modèle OSI évite de chercher au hasard : vérifie les couches dans l'ordre (`ip link`, `ip addr`, `ip route`, `ping`, `ss -tlnp`) pour isoler l'étage exact de la panne.
