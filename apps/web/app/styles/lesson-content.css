@@ -127,11 +127,7 @@ article.lesson-content {
 /* Prose and exercises share their left edge; the prose runs to the lesson's
    measure (--lesson-measure, on .lesson-page), not to a 720px column in a
    1600px one. */
-article.lesson-content > :is(p, ul, ol, blockquote, dl) {
-  max-width: min(var(--lesson-measure), 72ch);
-  margin-inline: 0;
-}
-article.lesson-content > :is(h1, h2, h3, h4, h5, h6, table, hr) {
+article.lesson-content > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, table, hr, dl) {
   max-width: var(--lesson-measure);
   margin-inline: 0;
 }
