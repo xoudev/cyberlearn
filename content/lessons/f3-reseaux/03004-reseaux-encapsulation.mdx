@@ -1,0 +1,197 @@
+---
+refCode: CL-LSN-03004-V01
+slug: reseaux-encapsulation
+title: "L'encapsulation : comment un message voyage en poupées russes"
+description: "Comprendre l'encapsulation et la désencapsulation couche par couche, les unités de données (données, segment, paquet, trame), les en-têtes, la MTU et ce qui change à chaque routeur."
+category: NETWORK
+difficulty: BEGINNER
+estimatedMinutes: 45
+xpReward: 250
+prerequisites: ["CL-LSN-03003-V01"]
+---
+
+Quand ton navigateur envoie une simple requête `GET / HTTP/1.1` de 40 octets, ce ne sont pas 40 octets qui circulent sur le câble Ethernet, mais plutôt une centaine. Entre ton navigateur et la carte réseau, chaque couche ajoute sa propre enveloppe autour du message de la couche supérieure, exactement comme une lettre glissée dans une enveloppe, posée dans un carton, chargé dans un conteneur. Ce mécanisme fondamental s'appelle l'**encapsulation**, et l'opération inverse à l'arrivée s'appelle la **désencapsulation**.
+
+## objectifs
+
+À la fin de cette leçon, tu sais :
+
+- décrire étape par étape l'encapsulation à l'émission et la désencapsulation à la réception, de la couche Application à la couche Physique ;
+- nommer l'unité de données (PDU) propre à chaque couche : données, segment ou datagramme, paquet, trame et bits ;
+- expliquer le rôle d'un en-tête, d'une charge utile, d'une queue de trame (FCS), ainsi que l'impact du surcoût (*overhead*) et de la MTU ;
+- expliquer quelles adresses changent à chaque routeur traversé (couche 2) et quelles adresses restent constantes de bout en bout (couches 3 et 4) ;
+- déballer manuellement une trame réseau couche par couche pour en extraire adresses MAC, adresses IP, ports et charge utile.
+
+## pourquoi ça compte
+
+Sans comprendre l'encapsulation, une capture Wireshark ou `tcpdump` ressemble à un mur illisible d'hexadécimal. Dès que tu la maîtrises, tout s'éclaircit : chaque bloc affiché par Wireshark n'est rien d'autre qu'une enveloppe imbriquée dans la précédente, avec un champ dédié (« EtherType », « Protocol », « Port destination ») qui indique comment ouvrir l'enveloppe suivante.
+
+L'encapsulation explique aussi de nombreux phénomènes concrets : pourquoi un VPN réduit légèrement la taille maximale des paquets et peut casser certains téléchargements mal configurés (problème de MTU), pourquoi un switch ne voit que les adresses MAC alors qu'un routeur réécrit complètement l'en-tête Ethernet à chaque saut, et comment fonctionnent les tunnels réseau (encapsuler un paquet IP dans un autre paquet IP ou UDP).
+
+## en-tête, charge utile et unités de données (PDU)
+
+À chaque niveau de la pile réseau, une couche reçoit un bloc d'octets venu de la couche juste au-dessus. Pour elle, ce bloc est une boîte noire qu'elle n'a pas besoin de comprendre : c'est la **charge utile** (*payload*, ou SDU pour *Service Data Unit*).
+
+La couche place devant cette charge utile un **en-tête** (*header*) contenant ses propres métadonnées de contrôle (adresses, numéros, longueur, protocole suivant), et parfois une **queue** (*trailer*) à la fin pour la vérification d'intégrité. L'ensemble formé par l'en-tête, la charge utile et l'éventuelle queue constitue l'unité de données de cette couche, appelée **PDU** (*Protocol Data Unit*).
+
+Chaque couche donne un nom précis à sa PDU :
+
+| Couche (OSI / TCP-IP) | Nom de la PDU | Métadonnées ajoutées |
+| --- | --- | --- |
+| Application (L7) | **Données** (*Data* / Message) | Requête ou réponse applicative (ex. HTTP, DNS) |
+| Transport (L4) | **Segment** (TCP) ou **Datagramme** (UDP) | Ports source et destination, numéros de séquence/acquittement, drapeaux, somme de contrôle |
+| Réseau / Internet (L3) | **Paquet** (*Packet*) | Adresses IP source et destination, TTL, champ Protocole, somme de contrôle d'en-tête |
+| Liaison de données (L2) | **Trame** (*Frame*) | Adresses MAC source et destination, EtherType (en-tête) + FCS/CRC (en queue) |
+| Physique (L1) | **Bits** | Signal électrique, lumineux ou radio transmis sur le support |
+
+<Diagram caption="L'encapsulation : chaque couche ajoute son enveloppe autour de la précédente">
+flowchart TD
+  D["Couche Application : Données HTTP"] --> S["Couche Transport : En-tête TCP + Données = Segment"]
+  S --> P["Couche Internet : En-tête IP + Segment = Paquet"]
+  P --> F["Couche Liaison : En-tête Ethernet + Paquet + FCS = Trame"]
+  F --> B["Couche Physique : Suite de bits sur le câble ou le Wi-Fi"]
+</Diagram>
+
+## le trajet complet : encapsulation, sauts de routeur et désencapsulation
+
+Suivons une requête HTTP envoyée par ton poste (`192.168.1.42`, MAC `08:00:27:4e:66:a1`) vers un serveur web distant (`93.184.216.34`, port `80`), en passant par ta box routeur (`192.168.1.1`, MAC côté LAN `00:0c:29:1a:2b:3c`).
+
+### 1. sur la machine émettrice (descente)
+
+1. **Application** : ton navigateur produit la requête HTTP `GET / HTTP/1.1\r\nHost: example.com\r\n\r\n`.
+2. **Transport (TCP)** : le noyau ajoute un en-tête TCP de 20 octets minimum : port source éphémère (`50324`), port destination (`80`), numéro de séquence, drapeaux (`PSH`, `ACK`), taille de fenêtre et somme de contrôle. On obtient un **segment**.
+3. **Internet (IPv4)** : le noyau ajoute un en-tête IPv4 de 20 octets minimum : IP source (`192.168.1.42`), IP destination (`93.184.216.34`), champ *Protocol* = `6` (qui dit « ce qui suit est du TCP ») et compteur de vie `TTL = 64`. On obtient un **paquet**.
+4. **Liaison (Ethernet)** : le noyau consulte la table de routage, voit que `93.184.216.34` n'est pas sur le réseau local et doit passer par la passerelle `192.168.1.1`. Il ajoute donc un en-tête Ethernet de 14 octets : MAC source = ton poste (`08:00:27:4e:66:a1`), **MAC destination = la passerelle** (`00:0c:29:1a:2b:3c`), EtherType = `0x0800` (qui dit « ce qui suit est de l'IPv4 »). La carte réseau calcule enfin les 4 octets de contrôle **FCS** en fin de trame. On obtient une **trame**.
+5. **Physique** : la carte convertit la trame en signaux électriques ou radio.
+
+### 2. dans un routeur intermédiaire (désencapsulation partielle)
+
+La trame arrive sur l'interface LAN du routeur. Que fait le routeur ?
+
+1. Il vérifie le FCS de la trame Ethernet et constate que la MAC destination est bien la sienne. Il retire l'en-tête et la queue Ethernet (**désencapsulation L2**).
+2. Il lit l'en-tête IPv4 : il décrémente le `TTL` de 1 (de `64` à `63`), recalcule la somme de contrôle IP, puis cherche `93.184.216.34` dans sa table de routage.
+3. Il **réencapsule** le même paquet IPv4 dans une **toute nouvelle trame de couche 2** adaptée au lien de sortie (MAC source = interface WAN du routeur, MAC destination = prochain routeur de l'opérateur, nouveau FCS).
+
+Retiens cette règle d'or, qui tombe à presque tous les examens réseau :
+
+- **de saut en saut (couche 2)** : les adresses MAC changent à **chaque routeur** traversé, parce qu'une adresse MAC n'a de sens que sur un seul lien local ;
+- **de bout en bout (couches 3 et 4)** : hors traduction d'adresses (NAT, étudié au module 8), les adresses IP source/destination et les ports TCP source/destination restent identiques du départ jusqu'au serveur final.
+
+### 3. sur le serveur destinataire (remontée)
+
+À l'arrivée sur `93.184.216.34`, la pile remonte exactement en sens inverse :
+
+1. La carte réseau vérifie le FCS et lit l'EtherType `0x0800`, puis remet la charge utile au module **IPv4** du noyau.
+2. IPv4 vérifie l'adresse destination (`93.184.216.34`), lit le champ `Protocol = 6`, retire les 20 octets d'en-tête IP et passe le segment au module **TCP**.
+3. TCP vérifie la somme de contrôle, lit le port destination `80`, identifie le socket du serveur web (`nginx`), retire les 20 octets d'en-tête TCP et dépose les octets HTTP bruts dans le tampon de lecture du processus.
+4. Le serveur web lit `GET / HTTP/1.1` sans avoir jamais eu besoin de connaître l'adresse MAC de ta carte réseau ni le nombre de routeurs traversés.
+
+<Callout type="info">
+Comment chaque couche sait-elle à quel protocole passer le relais lors de la désencapsulation ? Grâce au **démultiplexage** : chaque en-tête porte un identifiant du protocole encapsulé. En Ethernet c'est l'**EtherType** (`0x0800` = IPv4, `0x86DD` = IPv6, `0x0806` = ARP), en IPv4 c'est le champ **Protocol** (`1` = ICMP, `6` = TCP, `17` = UDP), et en TCP/UDP c'est le **port destination** (`80` = HTTP, `443` = HTTPS, `22` = SSH).
+</Callout>
+
+## surcoût (overhead), MTU et MSS
+
+Les en-têtes ne sont pas gratuits : ils consomment de la place sur le lien. Sur Ethernet classique, la taille maximale de la charge utile d'une trame (le paquet IP complet qu'elle peut transporter) est appelée **MTU** (*Maximum Transmission Unit*) et vaut **1 500 octets**.
+
+Faisons le calcul sur un transfert TCP/IPv4 standard :
+
+- **MTU Ethernet** : 1 500 octets (en-tête IP + en-tête TCP + données applicatives) ;
+- **En-tête IPv4** (sans options) : 20 octets ;
+- **En-tête TCP** (sans options) : 20 octets ;
+- **Données applicatives utiles maximales (MSS, *Maximum Segment Size*)** : `1500 - 20 - 20 = 1460` octets ;
+- **Taille totale sur le fil** : `14 (en-tête Ethernet) + 1500 + 4 (FCS) = 1518` octets (hors préambule physique).
+
+Sur une grande trame pleine de 1 518 octets, les en-têtes représentent moins de 4 % du volume (très efficace). Mais si une application envoie 1 seul octet à la fois (par exemple chaque frappe au clavier dans une session SSH), il faut tout de même 58 octets d'en-têtes pour transporter 1 octet utile : plus de 98 % de surcoût. Et si tu ajoutes par-dessus un tunnel VPN (WireGuard ou IPsec) qui rajoute lui-même 60 à 80 octets d'en-têtes, la MTU disponible pour les paquets à l'intérieur du tunnel tombe autour de 1 420 octets.
+
+## démonstration : déballer une trame octet par octet
+
+Voici comment lire la structure d'une trame réelle capturée au départ d'un poste vers un serveur HTTP :
+
+```text
+[Ethernet : 14 octets]
+  MAC dst : 00:0c:29:1a:2b:3c   (passerelle par défaut)
+  MAC src : 08:00:27:4e:66:a1   (poste client)
+  Type    : 0x0800              (IPv4)
+  └── [IPv4 : 20 octets]
+        IP src   : 192.168.1.42
+        IP dst   : 93.184.216.34
+        Protocol : 6            (TCP)
+        TTL      : 64
+        └── [TCP : 20 octets]
+              Port src : 50324
+              Port dst : 80     (HTTP)
+              Drapeaux : PSH, ACK
+              └── [Données applicatives : 42 octets]
+                    GET / HTTP/1.1\r\nHost: example.com\r\n\r\n
+[FCS Ethernet : 4 octets]
+```
+
+Remarque un détail essentiel dans cette capture : la **MAC destination** (`00:0c:29:1a:2b:3c`) appartient au routeur local, tandis que l'**IP destination** (`93.184.216.34`) appartient au serveur web lointain. Ce n'est pas une anomalie : c'est la signature normale d'une trame qui quitte son réseau local.
+
+## à toi de jouer
+
+Commence par déballer une vraie trame couche par couche dans l'inspecteur ci-dessous : clique sur chaque enveloppe pour retrouver l'adresse MAC destination, l'adresse IP destination, le port TCP destination et la charge utile HTTP.
+
+<PacketDissector
+  id="m1-l4-dissector"
+  title="Déballer une trame couche par couche"
+  task="Explore les quatre couches de cette trame capturée et retrouve les quatre champs demandés."
+  frame={{ "eth": { "src": "08:00:27:4e:66:a1", "dst": "00:0c:29:1a:2b:3c" }, "ip": { "src": "192.168.1.42", "dst": "93.184.216.34", "id": 7238 }, "tcp": { "sport": 50324, "dport": 80, "seq": 1001, "ack": 5001, "flags": ["PSH", "ACK"], "window": 64240 }, "payload": "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n" }}
+  find={["eth.dst", "ip.dst", "tcp.dport", "payload.data"]}
+/>
+
+Exécute ensuite ce petit script Python pour calculer le surcoût d'encapsulation sur plusieurs scénarios (trame pleine, frappe clavier de 1 octet, tunnel VPN). Modifie `payload_size` ou `vpn_overhead` pour observer l'effet sur l'efficacité réelle du lien.
+
+<CodePlayground
+  language="python"
+  starterCode={`def analyser_trame(payload_size, eth_header=14, eth_fcs=4, ip_header=20, tcp_header=20, vpn_overhead=0):
+    entetes = eth_header + eth_fcs + ip_header + tcp_header + vpn_overhead
+    total = entetes + payload_size
+    efficacite = (payload_size / total) * 100
+    print(f"Charge utile : {payload_size:4d} o | En-têtes : {entetes:3d} o | Total : {total:4d} o | Utile : {efficacite:5.1f} %")
+
+print("--- Sans VPN (MTU 1500, MSS 1460) ---")
+analyser_trame(1460)
+analyser_trame(42)
+analyser_trame(1)
+
+print("\n--- Avec tunnel VPN (+60 octets d'en-têtes) ---")
+analyser_trame(1400, vpn_overhead=60)
+`}
+/>
+
+## les pièges
+
+- **Utiliser « paquet » pour tout désigner.** Dans une conversation informelle on entend souvent « paquet Ethernet », mais en documentation technique et en certification chaque terme est précis : **segment** en TCP, **datagramme** en UDP, **paquet** en IP, **trame** en Ethernet/Wi-Fi.
+- **Croire que l'adresse MAC destination est celle du serveur final sur Internet.** Une adresse MAC ne traverse jamais un routeur. Dès que la destination est hors du réseau local, la trame porte toujours l'adresse MAC du **prochain routeur** (ta passerelle), jamais celle du serveur web final.
+- **Confondre MTU et taille totale de la trame Ethernet.** La MTU (1 500 octets) mesure la charge utile maximale de la trame (donc le paquet IP complet), pas l'en-tête Ethernet de 14 octets ni le FCS de 4 octets.
+- **Oublier qu'un switch ne touche pas aux adresses MAC de la trame.** Un switch de couche 2 lit la MAC destination pour choisir le bon port de sortie, mais laisse la trame intacte. C'est le **routeur** (couche 3) qui remplace les adresses MAC source et destination à chaque saut.
+- **Négliger l'impact des tunnels sur la MTU.** Encapsuler du trafic dans un VPN ou un tunnel GRE/VXLAN ajoute des en-têtes supplémentaires : si la MTU interne n'est pas ajustée (par exemple à 1 420 octets), les gros paquets sont fragmentés ou rejetés silencieusement sur certains liens.
+
+## pour aller plus loin
+
+<ExternalLink href="https://datatracker.ietf.org/doc/html/rfc1122" description="Section 1.3 sur les couches, l'encapsulation et le modèle Internet">RFC 1122 : architecture en couches</ExternalLink>
+
+<ExternalLink href="https://www.iana.org/assignments/ieee-802-numbers/ieee-802-numbers.xhtml" description="Liste officielle des valeurs EtherType utilisées par Ethernet pour identifier la couche 3">Registre IANA des EtherType</ExternalLink>
+
+<ExternalLink href="https://datatracker.ietf.org/doc/html/rfc894" description="La spécification historique de l'encapsulation des paquets IPv4 dans des trames Ethernet">RFC 894 : IP sur Ethernet</ExternalLink>
+
+## quiz
+
+<QuizGroup>
+  <Quiz id="m1-l4-q1" question="Dans quel ordre exact les noms d'unités de données (PDU) se succèdent-ils lors de l'encapsulation, de la couche Application vers la couche Physique ?" options={["Trame, Paquet, Segment, Données, Bits", "Données, Segment, Paquet, Trame, Bits", "Données, Paquet, Segment, Trame, Bits", "Bits, Trame, Paquet, Segment, Données"]} correct={1} explanation="À l'émission, on descend : Données (L7), Segment TCP ou Datagramme UDP (L4), Paquet IP (L3), Trame Ethernet/Wi-Fi (L2), puis Bits (L1)." />
+  <Quiz id="m1-l4-q2" question="Lorsqu'un paquet IPv4 quitte ton réseau domestique pour joindre un serveur web distant, à quel équipement appartient l'adresse MAC destination de la trame Ethernet émise par ton ordinateur ?" options={["Au serveur web final", "À ta passerelle par défaut (ton routeur local)", "À un serveur DNS racine", "À l'adresse de diffusion ff:ff:ff:ff:ff:ff"]} correct={1} explanation="Une adresse MAC n'est valable que sur le lien local. Ton poste adresse donc sa trame Ethernet à sa passerelle par défaut, qui réencapsulera le paquet pour le saut suivant." />
+  <Quiz id="m1-l4-q3" question="Que fait un routeur lorsqu'il transfère un paquet IPv4 d'un réseau local vers un autre lien ?" options={["Il garde exactement la même trame Ethernet sans rien modifier", "Il retire l'en-tête Ethernet d'entrée, consulte l'IP destination, décrémente le TTL et réencapsule le paquet dans une nouvelle trame L2 pour le lien de sortie", "Il remplace l'adresse IP destination par sa propre adresse", "Il supprime l'en-tête TCP avant de renvoyer le paquet"]} correct={1} explanation="Chaque saut de routeur remplace la couche 2 (nouvelles MAC source et destination, nouveau FCS) tout en conservant le paquet IP de bout en bout (avec un TTL décrémenté)." />
+  <Quiz id="m1-l4-q4" question="À la réception d'une trame Ethernet, quel champ permet au système d'exploitation de savoir si la charge utile contient un paquet IPv4 (0x0800), IPv6 (0x86DD) ou ARP (0x0806) ?" options={["Le numéro de port destination", "Le champ TTL", "Le champ EtherType", "Le FCS en fin de trame"]} correct={2} explanation="L'EtherType de l'en-tête Ethernet assure le démultiplexage vers le bon protocole de couche supérieure." />
+  <Quiz id="m1-l4-q5" question="Sur un lien Ethernet standard de MTU 1 500 octets, avec un en-tête IPv4 de 20 octets et un en-tête TCP de 20 octets, quelle est la taille maximale de données applicatives (MSS) dans un segment ?" options={["1 518 octets", "1 500 octets", "1 460 octets", "1 400 octets"]} correct={2} explanation="La MTU (1 500 octets) inclut les en-têtes IP (20 octets) et TCP (20 octets) : il reste 1 500 - 20 - 20 = 1 460 octets de données utiles." />
+  <Quiz id="m1-l4-q6" question="Quel est le rôle du FCS (Frame Check Sequence) ajouté à la fin d'une trame Ethernet ?" options={["Chiffrer le contenu du paquet IP", "Détecter si des bits ont été corrompus pendant la transmission sur le support", "Indiquer le port TCP de l'application", "Compresser les en-têtes HTTP"]} correct={1} explanation="Le FCS est une somme de contrôle CRC calculée sur la trame : si le recalcul à l'arrivée diffère, la carte réseau rejette silencieusement la trame abîmée." />
+</QuizGroup>
+
+## à retenir
+
+- L'**encapsulation** ajoute un en-tête (et en couche 2 une queue FCS) à chaque descente de couche ; la **désencapsulation** retire chaque enveloppe en remontant chez le destinataire.
+- Retiens les cinq noms d'unités : **Données** (L7) → **Segment/Datagramme** (L4) → **Paquet** (L3) → **Trame** (L2) → **Bits** (L1).
+- Le **démultiplexage** repose sur un indicateur à chaque couche : **EtherType** (Ethernet), **Protocol** (IPv4) et **port destination** (TCP/UDP).
+- À chaque routeur traversé, l'en-tête de couche 2 (adresses MAC) est **remplacé**, tandis que les adresses IP et les ports voyagent **de bout en bout** (hors NAT).
+- Sur Ethernet, une **MTU de 1 500 octets** laisse **1 460 octets** de données utiles par segment TCP/IPv4 standard (MSS), moins dès qu'on empile des en-têtes de tunnel VPN.

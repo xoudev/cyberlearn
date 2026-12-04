@@ -1,0 +1,221 @@
+---
+refCode: CL-LSN-03005-V01
+slug: reseaux-topologies-et-equipements
+title: "Topologies et équipements : du câble au pare-feu"
+description: "Distinguer topologies physiques et logiques (bus, étoile, maillage) et situer exactement le rôle d'un concentrateur, d'un switch, d'un point d'accès, d'un routeur et d'un pare-feu."
+category: NETWORK
+difficulty: BEGINNER
+estimatedMinutes: 45
+xpReward: 250
+prerequisites: ["CL-LSN-03004-V01"]
+---
+
+Ouvre une armoire de brassage dans une entreprise ou regarde derrière ta box internet : tu vois des boîtiers couverts de ports RJ45, de fibres optiques et d'antennes. Pour un œil non averti, un concentrateur, un switch, un routeur et un pare-feu se ressemblent beaucoup. Pourtant, chacun opère à une couche précise du modèle OSI et résout un problème bien distinct. Savoir comment ces boîtiers s'assemblent en **topologies** est la base de toute architecture réseau.
+
+## objectifs
+
+À la fin de cette leçon, tu sais :
+
+- distinguer une topologie **physique** d'une topologie **logique** ;
+- comparer les grandes topologies réseau (bus, anneau, étoile, maillage partiel et complet, hybride) selon leur coût, leur résilience et leur point de défaillance unique ;
+- expliquer le rôle exact et la couche OSI principale d'un concentrateur (*hub*), d'un commutateur (*switch*), d'un point d'accès Wi-Fi, d'un routeur et d'un pare-feu ;
+- décomposer les différentes fonctions réunies à l'intérieur d'une box internet domestique.
+
+## pourquoi ça compte
+
+Choisir le mauvais équipement ou la mauvaise topologie coûte cher et crée des pannes ou des brèches de sécurité. Brancher un simple switch là où il faut isoler deux réseaux par un routeur et un pare-feu laisse circuler tout le trafic sans contrôle. Réciproquement, raccorder cinquante postes à un seul équipement central sans redondance crée un **point de défaillance unique** (*Single Point of Failure*, SPOF) : si cet équipement tombe, toute l'entreprise s'arrête.
+
+Maîtriser le vocabulaire des équipements permet aussi de lire n'importe quel schéma d'architecture d'entreprise, de comprendre où placer une sonde de capture en sécurité défensive, et de préparer directement le projet de fin de module où tu cartographieras ton propre réseau.
+
+## topologie physique contre topologie logique
+
+Avant de comparer les formes de réseaux, garde cette distinction en tête :
+
+- la **topologie physique** décrit l'agencement matériel réel des câbles, des fibres et des équipements dans les locaux (ce que tu vois en suivant les câbles dans les goulottes) ;
+- la **topologie logique** décrit le chemin que suivent réellement les signaux et les données à travers le réseau (ce que voient les protocoles).
+
+Un même câblage physique en étoile peut correspondre à deux topologies logiques très différentes : si l'équipement central est un ancien concentrateur (*hub*), tout signal reçu sur un port est recopié vers tous les autres, ce qui reproduit logiquement un **bus partagé** ; si l'équipement central est un **switch**, chaque port dispose d'un lien dédié avec l'équipement qui lui parle.
+
+## les grandes topologies réseau
+
+### la topologie en bus
+
+Toutes les machines sont raccordées à un unique câble dorsal commun (historiquement du câble coaxial terminé par des bouchons résistifs aux deux extrémités). Chaque signal émis parcourt tout le câble et est reçu par toutes les machines.
+
+Peu coûteuse en câble à l'époque, cette topologie cumule les défauts : si le câble principal est coupé quelque part, tout le réseau tombe ; plus il y a de postes, plus les collisions saturent le lien ; et n'importe quelle machine branchée sur le bus voit passer le trafic de toutes les autres. Elle a disparu des réseaux Ethernet modernes.
+
+### la topologie en anneau
+
+Chaque équipement est relié à exactement deux voisins, formant une boucle fermée où les données circulent dans un sens (ou dans les deux sens avec un double anneau redondant). Utilisée historiquement par Token Ring ou FDDI, elle survit aujourd'hui dans certaines boucles fibre optique d'opérateurs télécoms qui basculent automatiquement sur le sens inverse en cas de coupure d'une fibre.
+
+### la topologie en étoile (et étoile étendue)
+
+Chaque poste dispose de son propre câble relié à un équipement central, aujourd'hui un **commutateur (switch)**. C'est la topologie standard de tous les réseaux locaux d'entreprise et domestiques.
+
+Ses avantages expliquent son hégémonie :
+
+- si un câble de poste est sectionné, seul ce poste perd le réseau ;
+- ajouter ou déplacer une machine se fait en branchant un câble sur un port libre du switch ;
+- isoler une panne matérielle est immédiat grâce aux voyants de chaque port.
+
+Son point faible évident est l'équipement central : si le switch tombe, tous les postes qui y sont raccordés perdent leur connectivité. En entreprise, on relie plusieurs étoiles entre elles (**étoile étendue** ou architecture hiérarchique accès / distribution / cœur) avec des liens doublés pour supprimer les points de défaillance uniques.
+
+### la topologie maillée (partielle et complète)
+
+Dans une **topologie maillée complète** (*full mesh*), chaque équipement est directement relié à tous les autres. Pour `n` équipements, il faut `n * (n - 1) / 2` liaisons : 6 liens pour 4 routeurs, mais déjà 45 liens pour 10 routeurs et 4 950 liens pour 100 équipements.
+
+Le maillage complet offre une résilience maximale (plusieurs liens peuvent tomber sans isoler personne), mais son coût explose vite. En pratique, on déploie presque toujours un **maillage partiel** : les équipements critiques du cœur de réseau ou les grands sites d'entreprise sont fortement maillés entre eux, tandis que les étages de bureaux restent en étoile. L'assemblage de plusieurs topologies sur un même réseau s'appelle une **topologie hybride**.
+
+<Diagram caption="Comparaison des topologies en étoile et maillée partielle">
+flowchart LR
+  subgraph Etoile["Étoile (accès bureaux)"]
+    SW["Switch d'étage"] --- PC1["PC 1"]
+    SW --- PC2["PC 2"]
+    SW --- PC3["PC 3"]
+  end
+  subgraph Maille["Maillage partiel (cœur)"]
+    R1["Routeur A"] --- R2["Routeur B"]
+    R2 --- R3["Routeur C"]
+    R1 --- R3
+  end
+  SW --- R1
+</Diagram>
+
+## les cinq équipements essentiels et leur couche OSI
+
+### 1. le concentrateur (hub) : couche 1
+
+Le **concentrateur** est un répéteur multi-ports totalement aveugle aux adresses. Lorsqu'un signal électrique entre sur le port 1, le hub le régénère et le recopie immédiatement sur **tous les autres ports** simultanément.
+
+Conséquences directes : la bande passante est partagée entre tous les ports, deux machines qui parlent en même temps provoquent une **collision**, et n'importe quel poste branché sur le hub peut écouter tout le trafic du réseau en clair. Les hubs ont été remplacés par les switchs depuis des années, mais ils restent au programme des certifications pour comprendre par contraste ce qu'apporte la commutation.
+
+### 2. le commutateur (switch) : couche 2 (et parfois couche 3)
+
+Le **commutateur** (*switch*) inspecte l'en-tête Ethernet de chaque trame entrante (couche 2). Il lit l'adresse MAC source pour apprendre dynamiquement quelle machine vit derrière quel port, et enregistre cette correspondance dans sa **table d'adresses MAC** (*CAM table*).
+
+Quand une trame arrive pour une adresse MAC destination qu'il connaît déjà, le switch l'envoie **uniquement** sur le port concerné, pas sur les autres. Chaque port dispose de son plein débit en bidirectionnel simultané (*full-duplex*) et il n'y a plus de collisions. En entreprise, un switch administrable gère aussi les **VLAN** (découpage logique en plusieurs réseaux locaux séparés sur un même boîtier physique). Certains switchs haut de gamme, dits **switchs de niveau 3**, savent en plus router entre VLAN à la vitesse du matériel.
+
+### 3. le point d'accès Wi-Fi (Access Point) : couche 2
+
+Un **point d'accès Wi-Fi** (borne AP) joue le rôle d'un **pont de couche 2** entre le support radio (802.11) et le réseau filaire Ethernet (802.3). Il traduit les trames Wi-Fi en trames Ethernet sans créer de nouveau réseau IP : les appareils Wi-Fi connectés sur une borne d'entreprise se retrouvent dans le même réseau local (ou le même VLAN) que les prises câblées correspondantes.
+
+Attention : une borne Wi-Fi seule ne route pas vers Internet et ne fait pas pare-feu ; elle s'appuie sur le switch et le routeur derrière elle.
+
+### 4. le routeur : couche 3
+
+Le **routeur** relie des **réseaux IP différents** entre eux (par exemple ton réseau local `192.168.1.0/24` et le réseau de ton opérateur, ou le siège social de Paris et une agence à Lyon). Chaque interface d'un routeur appartient à un réseau IP distinct et bloque la propagation des diffusions locales (*broadcasts*).
+
+Lorsqu'il reçoit une trame, le routeur la désencapsule jusqu'à la couche 3, lit l'**adresse IP destination**, consulte sa **table de routage** pour déterminer le meilleur prochain saut, décrémente le TTL et réencapsule le paquet dans une nouvelle trame de couche 2 vers le lien de sortie.
+
+### 5. le pare-feu (firewall) : couches 3, 4 et jusqu'à 7
+
+Le **pare-feu** applique une **politique de sécurité** entre deux zones de confiance différente (par exemple entre ton réseau interne et Internet, ou entre les postes utilisateurs et les serveurs de base de données). Il décide pour chaque paquet ou connexion de l'autoriser (*allow*), de le rejeter avec notification (*reject*) ou de l'ignorer silencieusement (*drop*).
+
+On distingue plusieurs générations de pare-feu :
+
+- **filtrage sans état (L3/L4)** : examine chaque paquet isolément selon son IP source, son IP destination, son protocole (TCP/UDP/ICMP) et ses numéros de ports ;
+- **filtrage avec état (*stateful*, L3/L4)** : suit les connexions TCP/UDP actives dans une table d'états, ce qui autorise automatiquement les paquets de retour d'une connexion initiée de l'intérieur tout en bloquant les connexions non sollicitées venues d'Internet ;
+- **pare-feu nouvelle génération (NGFW, jusqu'à L7)** : inspecte aussi les protocoles applicatifs (TLS/SNI, HTTP, DNS) et intègre souvent détection d'intrusion (IDS/IPS) et terminaison VPN.
+
+| Équipement | Couche OSI principale | Information lue pour décider | Rôle résumé |
+| --- | --- | --- | --- |
+| Concentrateur (*hub*) | 1 · Physique | Aucune (signal brut) | Répète le signal sur tous les ports (obsolète) |
+| Commutateur (*switch*) | 2 · Liaison | Adresse MAC (et étiquette VLAN) | Relie les machines d'un même réseau local |
+| Point d'accès Wi-Fi | 2 · Liaison | Trames 802.11 / 802.3 | Pont entre les clients sans fil et le réseau câblé |
+| Routeur | 3 · Réseau | Adresse IP destination | Relie des réseaux IP différents entre eux |
+| Pare-feu (*firewall*) | 3, 4 (et jusqu'à 7) | IP, ports, état de connexion, protocole L7 | Contrôle et filtre les flux entre zones de sécurité |
+
+## le cas de la box domestique : un couteau suisse
+
+Chez toi, la « box » fournie par ton opérateur donne l'illusion qu'un seul équipement fait tout. En réalité, son boîtier réunit **six fonctions distinctes** que les entreprises séparent sur des machines dédiées :
+
+1. **Modem / ONT** (couche 1) : convertit le signal optique de la fibre (ou xDSL/câble) en trames Ethernet ;
+2. **Routeur** (couche 3) : assure le lien entre ton LAN privé (`192.168.1.0/24`) et l'adresse publique de l'opérateur (avec traduction d'adresses NAT) ;
+3. **Pare-feu avec état** (couches 3–4) : bloque les connexions entrantes non sollicitées depuis Internet ;
+4. **Switch Ethernet** (couche 2) : les 4 ports RJ45 à l'arrière du boîtier ;
+5. **Point d'accès Wi-Fi** (couche 2) : les antennes radio internes ;
+6. **Serveurs de services locaux** (couche 7) : un serveur **DHCP** (qui distribue les adresses IP à tes appareils) et un relais **DNS**.
+
+<Callout type="info">
+Décomposer ta box domestique en ces six fonctions est un excellent réflexe : dès que tu arrives dans un réseau d'entreprise, tu retrouves exactement les mêmes briques, simplement séparées dans des équipements spécialisés et redondés.
+</Callout>
+
+## démonstration : distinguer le switch et le routeur depuis un poste
+
+Sur un réseau local `192.168.1.0/24`, deux postes `PC1` (`192.168.1.10/24`) et `PC2` (`192.168.1.20/24`) sont branchés sur un switch `SW1`, lui-même relié au routeur `R1` (`192.168.1.1/24`).
+
+- Quand `PC1` envoie un `ping 192.168.1.20`, il voit que `192.168.1.20` appartient au même réseau `192.168.1.0/24` que lui. La trame traverse uniquement le **switch `SW1`** (couche 2) et n'atteint jamais le routeur `R1`.
+- Si `PC2` reçoit par erreur l'adresse `192.168.2.20/24`, `PC1` considère que `PC2` est dans un autre réseau et envoie ses paquets au **routeur** par défaut. Sans routeur configuré pour `192.168.2.0/24`, les deux postes ne se parlent plus, même s'ils sont branchés côte à côte sur le même switch.
+
+## à toi de jouer
+
+Passe à la pratique sur l'atelier réseau ci-dessous : `PC1` et `PC2` sont tous les deux branchés sur le switch `SW1`, mais `PC1` n'arrive pas à joindre `PC2`. Lance un ping pour constater le blocage, compare les adresses des deux machines, puis corrige l'adresse de `PC2` pour que la communication passe au niveau du switch.
+
+<NetworkLab
+  id="m1-l5-netlab"
+  title="Corriger une erreur d'adressage sur un switch"
+  task="PC1 ne joint pas PC2 : lance un ping, compare leurs adresses, puis corrige celle de PC2 pour qu'elle soit dans le réseau 192.168.1.0/24."
+  devices={[
+    { "id": "sw1", "kind": "switch", "name": "SW1", "x": 260, "y": 40 },
+    { "id": "pc1", "kind": "pc", "name": "PC1", "x": 80, "y": 200, "addresses": { "eth0": "192.168.1.10/24" } },
+    { "id": "pc2", "kind": "pc", "name": "PC2", "x": 440, "y": 200, "addresses": { "eth0": "192.168.2.20/24" } }
+  ]}
+  links={[["pc1", "sw1"], ["pc2", "sw1"]]}
+  checks={[
+    { "label": "PC2 a une adresse dans 192.168.1.0/24", "expect": "address", "device": "PC2", "in": "192.168.1.0/24" },
+    { "label": "PC1 joint PC2", "expect": "ping", "from": "PC1", "to": "PC2" }
+  ]}
+  hints={[
+    "Les 24 premiers bits (192.168.1) identifient le réseau de PC1.",
+    "Modifie l'interface eth0 de PC2 en 192.168.1.20/24 puis relance le ping depuis PC1.",
+  ]}
+/>
+
+Vérifie ensuite depuis un terminal Linux l'interface locale, la passerelle par défaut et la connectivité vers cette passerelle.
+
+<SimulatedTerminal
+  shell="bash"
+  scenario="network-recon"
+  title="Identifier sa passerelle et tester la connectivité locale"
+  commands={{
+    "ping -c 2 192.168.1.1": "PING 192.168.1.1 (192.168.1.1) 56(84) bytes of data.\n64 bytes from 192.168.1.1: icmp_seq=1 ttl=64 time=0.48 ms\n64 bytes from 192.168.1.1: icmp_seq=2 ttl=64 time=0.41 ms\n\n--- 192.168.1.1 ping statistics ---\n2 packets transmitted, 2 received, 0% packet loss",
+  }}
+  expectedCommands={["ip route", "ping -c 2 192.168.1.1"]}
+  hints={[
+    "ip route indique l'adresse de la passerelle (routeur par défaut) sur la ligne default via ...",
+    "Lance ensuite ping -c 2 192.168.1.1 pour tester l'accès à ce routeur.",
+  ]}
+/>
+
+## les pièges
+
+- **Confondre switch et routeur.** Un switch relie des machines **au sein d'un même réseau** grâce aux adresses MAC (couche 2). Un routeur relie **plusieurs réseaux distincts** grâce aux adresses IP (couche 3).
+- **Prendre un point d'accès Wi-Fi pour un routeur.** Beaucoup de particuliers appellent leur box « le routeur Wi-Fi », ce qui entretient la confusion. Dans un bâtiment d'entreprise, les bornes Wi-Fi au plafond sont des ponts de couche 2 raccordés à des switchs, pas des routeurs.
+- **Croire qu'un switch garantit la sécurité à lui seul.** Un switch évite l'envoi systématique des trames à tous les ports (contrairement à un hub), mais il ne bloque pas les diffusions locales ni certaines attaques de couche 2 comme l'usurpation ARP, que tu étudieras aux modules 2 et 3.
+- **Oublier la différence entre topologie physique et logique.** Un câblage en étoile autour d'un hub reste logiquement un bus partagé, sujet aux collisions et à l'écoute passive.
+- **Sous-estimer le coût d'un maillage complet.** Relier 20 sites en maillage complet demande déjà 190 liaisons dédiées (`20 * 19 / 2`). En pratique, on réserve le maillage dense au cœur de réseau.
+
+## pour aller plus loin
+
+<ExternalLink href="https://standards.ieee.org/ieee/802.1Q/10323/" description="Norme IEEE 802.1Q sur la commutation par ponts et les réseaux locaux virtuels (VLAN)">Norme IEEE 802.1Q (commutation et VLAN)</ExternalLink>
+
+<ExternalLink href="https://cyber.gouv.fr/publications/recommandations-relatives-linterconnexion-dun-systeme-dinformation-internet" description="Guide ANSSI sur le placement des pare-feu, DMZ et équipements d'interconnexion">Guide ANSSI : interconnexion d'un SI à Internet</ExternalLink>
+
+## quiz
+
+<QuizGroup>
+  <Quiz id="m1-l5-q1" question="Quelle différence fondamentale sépare un concentrateur (hub) d'un commutateur (switch) ?" options={["Le hub travaille en couche 3 et le switch en couche 1", "Le hub recopie chaque signal sur tous ses ports (couche 1), alors que le switch apprend les adresses MAC et envoie chaque trame sur le seul port destination (couche 2)", "Le hub ne fonctionne qu'en fibre optique", "Le switch ne supporte pas le protocole Ethernet"]} correct={1} explanation="Le hub est un répéteur de couche 1 qui partage la bande passante entre tous les ports. Le switch opère en couche 2 grâce à sa table d'adresses MAC." />
+  <Quiz id="m1-l5-q2" question="Sur quel critère principal un routeur décide-t-il par quelle interface transmettre un paquet ?" options={["L'adresse MAC source de la trame", "L'adresse IP destination comparée à sa table de routage", "Le nom du navigateur web de l'utilisateur", "Le numéro de port physique où le câble est branché"]} correct={1} explanation="Le routeur est un équipement de couche 3 : il consulte sa table de routage à partir de l'adresse IP destination du paquet." />
+  <Quiz id="m1-l5-q3" question="Quel est le principal point faible d'une topologie en étoile simple autour d'un seul switch ?" options={["Si un câble de poste est coupé, tous les autres postes perdent le réseau", "Le switch central constitue un point de défaillance unique (SPOF) : s'il tombe, tous les postes reliés perdent la connectivité", "On ne peut brancher que deux machines maximum", "Elle interdit l'utilisation d'Ethernet"]} correct={1} explanation="L'étoile isole très bien les pannes de câbles individuels, mais dépend de son équipement central, d'où la redondance en cœur de réseau." />
+  <Quiz id="m1-l5-q4" question="Combien de liaisons directes faut-il pour relier 5 routeurs en topologie maillée complète ?" options={["5 liaisons", "8 liaisons", "10 liaisons", "20 liaisons"]} correct={2} explanation="La formule du maillage complet est n × (n - 1) / 2. Pour n = 5 : 5 × 4 / 2 = 10 liaisons." />
+  <Quiz id="m1-l5-q5" question="Quelle est la couche OSI principale d'un point d'accès Wi-Fi dédié dans une entreprise ?" options={["Couche 1 uniquement", "Couche 2 (pont entre trames Wi-Fi 802.11 et Ethernet 802.3)", "Couche 4", "Couche 7"]} correct={1} explanation="Une borne Wi-Fi agit comme un pont de couche 2 entre les ondes 802.11 et le réseau local Ethernet." />
+  <Quiz id="m1-l5-q6" question="Qu'apporte un pare-feu avec état (stateful) par rapport à un filtrage sans état ?" options={["Il remplace le câblage Ethernet par du Wi-Fi", "Il mémorise les connexions actives afin d'autoriser automatiquement les paquets de retour légitimes tout en bloquant les connexions entrantes non sollicitées", "Il attribue les adresses IP aux postes", "Il chiffre automatiquement tous les disques durs"]} correct={1} explanation="Grâce à sa table d'états, un pare-feu stateful suit les connexions initiées depuis le réseau interne et laisse revenir leurs réponses sans ouvrir de ports entrants au hasard." />
+</QuizGroup>
+
+## à retenir
+
+- Distingue toujours **topologie physique** (les câbles réels) et **topologie logique** (le trajet effectif des données).
+- Les réseaux locaux modernes utilisent l'**étoile** (switchs d'accès), reliée en **étoile étendue** ou en **maillage partiel** dans le cœur de réseau pour éliminer les points de défaillance uniques.
+- Chaque équipement a sa couche : **hub** (L1, obsolète), **switch** et **point d'accès Wi-Fi** (L2, adresses MAC), **routeur** (L3, adresses IP), **pare-feu** (L3/L4 avec état, et jusqu'à L7).
+- Une **box domestique** combine six fonctions dans un seul boîtier : modem/ONT, routeur NAT, pare-feu, switch, point d'accès Wi-Fi et serveur DHCP/DNS local.
+- Deux machines branchées sur un même switch ne communiquent directement que si leurs adresses IP appartiennent au **même réseau** ; sinon il faut un routeur.

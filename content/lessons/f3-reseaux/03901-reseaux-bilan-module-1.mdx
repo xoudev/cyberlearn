@@ -1,0 +1,153 @@
+---
+refCode: CL-LSN-03901-V01
+slug: reseaux-bilan-module-1
+title: "Bilan du module 1 : cartographier ton réseau domestique"
+description: "Le quiz de synthèse du module Pourquoi et comment les machines communiquent, suivi d'un projet guidé : schématiser ton réseau domestique et situer chaque équipement et chaque flux sur les couches OSI et TCP/IP."
+category: NETWORK
+difficulty: BEGINNER
+estimatedMinutes: 60
+xpReward: 400
+prerequisites: ["CL-LSN-03007-V01"]
+---
+
+Tu viens de poser les fondations de tout le parcours Réseaux : ce qu'est un protocole et qui le normalise, comment fonctionnent les modèles OSI et TCP/IP, comment un message s'encapsule couche par couche, le rôle de chaque équipement, l'organisation réelle d'Internet en systèmes autonomes et la lecture d'une RFC. Ce bilan vérifie d'abord ces acquis à travers quatorze questions, puis te fait passer à la pratique sur un réseau que tu peux observer en vrai : celui de ton propre domicile.
+
+## objectifs
+
+Ce bilan valide que tu sais :
+
+- identifier les composantes d'un protocole et l'organisme responsable de chaque norme réseau ;
+- passer sans hésiter du vocabulaire OSI (couches 1 à 7) au modèle TCP/IP (4 couches) et aux unités de données (PDU) ;
+- expliquer ce qui change et ce qui reste constant pendant l'encapsulation et le passage par un routeur ;
+- décomposer un réseau réel en équipements, supports, couches et trajets vers Internet ;
+- lire une sortie `ip`, `ss` ou `traceroute` pour vérifier ton schéma contre la réalité.
+
+## quiz
+
+Quatorze questions couvrant les sept leçons du module 1. Prends le temps de relire chaque option avant de valider.
+
+<QuizGroup>
+  <Quiz id="m1-bilan-q1" question="Dans HTTP/1.1, la ligne de fin d'en-tête doit être CRLF (\r\n), et le code 404 indique une ressource absente. À quels piliers d'un protocole correspondent respectivement ces deux règles ?" options={["Sémantique puis syntaxe", "Syntaxe puis sémantique", "Chronologie puis gestion des erreurs", "Gestion des erreurs puis chronologie"]} correct={1} explanation="Le format exact des séparateurs relève de la syntaxe ; le sens d'un code de retour comme 404 relève de la sémantique." />
+  <Quiz id="m1-bilan-q2" question="Quel organisme maintient le registre officiel des numéros de ports TCP/UDP et des numéros de protocoles IP ?" options={["L'IEEE", "Le W3C", "L'IANA", "L'ISO"]} correct={2} explanation="L'IANA gère les registres mondiaux d'identifiants uniques (ports, protocoles IP, blocs IP, racine DNS)." />
+  <Quiz id="m1-bilan-q3" question="Dans le modèle OSI, quelle est la couche la plus basse qui utilise les adresses IP pour acheminer des paquets entre deux réseaux distincts ?" options={["Couche 2 : Liaison de données", "Couche 3 : Réseau", "Couche 4 : Transport", "Couche 5 : Session"]} correct={1} explanation="La couche 3 (Réseau) gère l'adressage logique IP et le routage entre réseaux différents." />
+  <Quiz id="m1-bilan-q4" question="Un ping vers l'adresse IP d'un serveur interne aboutit en 1 ms, mais la connexion HTTPS sur le port 443 expire sans réponse. À partir de quelle couche OSI le problème se situe-t-il le plus probablement ?" options={["Couche 1 (câble débranché)", "Couche 2 (adresse MAC invalide)", "Couche 4 ou supérieure (pare-feu filtrant le port 443, service arrêté ou erreur TLS/HTTP)", "Couche 3 (aucune route vers le serveur)"]} correct={2} explanation="Le ping réussi prouve que les couches 1, 2 et 3 fonctionnent jusqu'au serveur. Il faut donc inspecter à partir de la couche 4." />
+  <Quiz id="m1-bilan-q5" question="À quelles couches OSI correspond la couche Accès réseau du modèle TCP/IP (RFC 1122) ?" options={["Couches 1 et 2 (Physique et Liaison de données)", "Couches 2 et 3 (Liaison et Réseau)", "Couches 3 et 4 (Réseau et Transport)", "Couches 5, 6 et 7"]} correct={0} explanation="La couche Accès réseau de TCP/IP regroupe la couche Physique (1) et la couche Liaison de données (2) du modèle OSI." />
+  <Quiz id="m1-bilan-q6" question="Pourquoi le modèle en sablier centré sur IP a-t-il facilité l'expansion d'Internet ?" options={["Parce qu'IP est le seul protocole chiffré par défaut", "Parce que toute nouvelle technologie d'accès qui sait transporter IP rend immédiatement utilisables toutes les applications existantes", "Parce qu'il interdit l'utilisation de plusieurs protocoles de transport", "Parce qu'il limite la taille d'un réseau à 254 machines"]} correct={1} explanation="IP sert de point de convergence unique entre des dizaines de technologies physiques en bas et des milliers d'applications en haut." />
+  <Quiz id="m1-bilan-q7" question="Quel est l'ordre exact des unités de données (PDU) lors de la désencapsulation sur le serveur qui reçoit une requête web, de la carte réseau vers le serveur HTTP ?" options={["Données, Segment, Paquet, Trame, Bits", "Bits, Trame, Paquet, Segment, Données", "Bits, Paquet, Trame, Segment, Données", "Trame, Segment, Paquet, Données, Bits"]} correct={1} explanation="À la réception on remonte les couches : Bits (L1), Trame (L2), Paquet (L3), Segment (L4) puis Données applicatives (L7)." />
+  <Quiz id="m1-bilan-q8" question="Un paquet IPv4 traverse quatre routeurs entre un poste et un serveur web. Combien de fois l'en-tête Ethernet (adresses MAC) est-il réécrit pendant le trajet ?" options={["Jamais, il reste identique de bout en bout", "Une seule fois au départ", "À chaque lien traversé entre deux équipements de couche 3", "Uniquement si le paquet utilise UDP"]} correct={2} explanation="Chaque routeur retire la trame de couche 2 entrante et réencapsule le paquet IP dans une nouvelle trame adaptée au lien de sortie." />
+  <Quiz id="m1-bilan-q9" question="Sur Ethernet (MTU 1 500 octets), quel champ d'en-tête Ethernet indique au système d'exploitation que la trame transporte un paquet IPv4 ?" options={["Le champ TTL", "Le champ EtherType (0x0800)", "Le numéro de port 80", "Le champ Checksum TCP"]} correct={1} explanation="L'EtherType (0x0800 pour IPv4, 0x86DD pour IPv6, 0x0806 pour ARP) assure le démultiplexage de couche 2 vers la couche 3." />
+  <Quiz id="m1-bilan-q10" question="Deux postes sont branchés sur le même switch Ethernet. L'un est configuré en 192.168.1.10/24 et l'autre en 192.168.2.20/24, sans routeur entre les deux. Peuvent-ils se joindre par IP ?" options={["Oui, car le switch traduit automatiquement les adresses IP", "Non, car un switch travaille en couche 2 et ne route pas entre deux réseaux IP distincts", "Oui, à condition d'utiliser UDP au lieu de TCP", "Non, uniquement parce que le câble est trop court"]} correct={1} explanation="Un switch de couche 2 commute des trames dans un même réseau local. Relier 192.168.1.0/24 et 192.168.2.0/24 exige un routeur (couche 3)." />
+  <Quiz id="m1-bilan-q11" question="Parmi ces fonctions, laquelle n'est PAS normalement intégrée dans une box internet domestique ?" options={["Switch Ethernet et point d'accès Wi-Fi (couche 2)", "Routeur NAT et pare-feu avec état (couches 3 et 4)", "Serveur DHCP local (couche 7)", "Opérateur Tier 1 avec peering mondial sans transit"]} correct={3} explanation="Une box domestique regroupe modem/ONT, routeur, pare-feu, switch, point d'accès Wi-Fi et DHCP/DNS, mais reste cliente du transit de son FAI." />
+  <Quiz id="m1-bilan-q12" question="Quelle est la différence clé entre un accord de peering et un accord de transit entre deux systèmes autonomes ?" options={["Le transit achète l'accès à tout Internet ; le peering échange directement uniquement le trafic des réseaux des deux pairs", "Le peering passe uniquement par satellite", "Le transit fonctionne en couche 2 et le peering en couche 7", "Un opérateur Tier 1 achète toujours du transit à des Tier 3"]} correct={0} explanation="Le peering porte uniquement sur les destinations des deux partenaires (souvent via un IXP), alors que le transit ouvre l'accès au reste d'Internet." />
+  <Quiz id="m1-bilan-q13" question="Dans une RFC conforme à BCP 14 (RFC 2119 / RFC 8174), que signifie la phrase « A server MUST reject a request with two differing Content-Length headers » ?" options={["C'est une simple suggestion stylistique", "C'est une exigence absolue pour être conforme au protocole", "C'est une option facultative laissée au choix du développeur", "Cela s'applique uniquement en environnement de test"]} correct={1} explanation="MUST en majuscules désigne une obligation absolue sans exception tolérée." />
+  <Quiz id="m1-bilan-q14" question="Dans un diagramme d'en-tête de RFC, un champ s'étend du bit 0 au bit 15 sur une ligne de 32 bits. Quelle est sa taille et dans quel ordre sont transmis ses octets ?" options={["1 octet, little-endian", "2 octets, big-endian (network byte order)", "4 octets, big-endian", "16 octets, little-endian"]} correct={1} explanation="16 bits correspondent à 2 octets, toujours transmis en ordre réseau big-endian (octet de poids fort en premier)." />
+</QuizGroup>
+
+Si tu as moins de 10 bonnes réponses, reprends les leçons correspondantes avant d'attaquer le module 2 (Le support et la liaison) : toutes les notions de trames, MAC, ARP et commutation s'appuient directement sur ce socle.
+
+## projet
+
+### l'énoncé
+
+Tu vas réaliser le **dossier de cartographie de ton réseau domestique** (ou de ton réseau de laboratoire personnel). L'objectif n'est pas de dessiner un nuage vague, mais de produire un schéma technique exact, vérifié par de vraies commandes sur ton poste, en plaçant chaque équipement et chaque échange sur les bonnes couches OSI et TCP/IP.
+
+### le cahier des charges
+
+1. **L'inventaire matériel (couches 1 et 2).** Liste tous les équipements actifs du réseau : arrivée opérateur (fibre optique, câble ou 4G/5G), boîtier ONT ou modem s'il est séparé, box internet (en détaillant ses fonctions internes), éventuels switchs, répéteurs ou points d'accès Wi-Fi, et au moins trois terminaux (ordinateur, téléphone, console, Raspberry Pi ou imprimante). Indique le **support physique** de chaque lien (Ethernet Cat5e/Cat6, Wi-Fi 2,4 GHz ou 5 GHz, fibre optique).
+2. **Le schéma de topologie.** Dessine (sur papier, sur un tableau blanc ou en Mermaid) la topologie physique complète, en précisant pour chaque lien le type de support et le débit nominal si tu le connais.
+3. **La carte d'adressage (couches 2 et 3).** Relève sur ton propre ordinateur (via `ip link`, `ip addr`, `ip route` et `ip neigh` sous Linux/macOS, ou `ipconfig /all`, `route print` et `arp -a` sous Windows) :
+   - ton adresse MAC locale (couche 2) ;
+   - ton adresse IPv4 locale et son préfixe (couche 3) ;
+   - l'adresse IPv4 et l'adresse MAC de ta passerelle par défaut (ta box) ;
+   - l'adresse de ton serveur DNS local.
+4. **Le classement par couches OSI et TCP/IP.** Construis un tableau qui place chaque équipement de ton schéma (box décomposée par fonction, switch, borne Wi-Fi, poste client) sur sa couche OSI principale, sa couche TCP/IP équivalente et l'identifiant qu'il lit (signal, MAC, IP, port).
+5. **La sortie vers Internet.** Lance un `traceroute` (ou `tracert` sous Windows) vers `1.1.1.1` et identifie : le premier saut (sortie de ton LAN), le réseau de ton FAI (AS d'accès) et le passage éventuel par un point d'échange ou un opérateur de transit.
+
+### les critères de réussite
+
+Relis ton dossier point par point : il est validé quand tous ces critères sont vérifiés.
+
+| Critère | Ce que ton dossier doit prouver |
+| --- | --- |
+| Aucune « boîte noire » | La box n'est pas notée simplement « box » : ses rôles (ONT/modem, routeur NAT, pare-feu, switch, AP Wi-Fi, DHCP/DNS) sont distingués |
+| Couches exactes | Chaque équipement est rattaché à sa couche OSI la plus haute (L1 pour le câble/ONT, L2 pour switch et AP Wi-Fi, L3 pour le routeur, L3–L4 pour le pare-feu) |
+| Données réelles vérifiées | L'adresse MAC de ton poste, son IP locale, l'IP et la MAC de ta passerelle proviennent d'une vraie commande exécutée sur ta machine |
+| Frontière LAN / WAN visible | La séparation entre ton réseau local privé (ex. `192.168.1.0/24`) et le réseau de ton FAI apparaît clairement sur le schéma |
+| Chemin externe tracé | Le `traceroute` relie ton saut 1 (passerelle locale) aux premiers sauts opérateur vers `1.1.1.1` |
+
+### la correction commentée
+
+Ne consulte cet exemple qu'après avoir relevé tes propres informations. Tes adresses et tes équipements seront différents : l'important est la méthode et la justesse des couches.
+
+**1. Exemple de schéma de topologie (appartement fibré avec un switch bureau) :**
+
+```text
+[Fibre FTTH · L1]
+       |
+  [Boîtier ONT · L1]  (convertisseur optique -> Ethernet)
+       |  Ethernet 1 Gbit/s (Cat6)
+  [Box Opérateur : Routeur NAT L3 + Pare-feu L3/L4 + Switch L2 + AP Wi-Fi L2 + DHCP/DNS L7]
+   |   |                                   \
+   |   | Ethernet Cat6 (1 Gbit/s)           \ Wi-Fi 5 GHz (802.11ax · L1/L2)
+   |   v                                     v
+   |  [Switch bureau 5 ports · L2]       [Téléphone · 192.168.1.24/24]
+   |   |                |                [PC portable · 192.168.1.31/24]
+   |   v                v
+   |  [PC fixe]        [NAS local]
+   |  192.168.1.15/24  192.168.1.50/24
+   v
+  (Interface WAN de la box : IP publique opérateur -> FAI -> IXP -> Internet)
+```
+
+Remarque la topologie : c'est une **étoile étendue** (le switch du bureau forme une seconde étoile raccordée au switch intégré de la box). La box constitue le **point de défaillance unique** vers Internet ; en revanche, si le lien fibre tombe, le PC fixe continue parfaitement de joindre le NAS local via le switch du bureau (couche 2).
+
+**2. Exemple de relevé réel sur le PC fixe Linux :**
+
+```bash
+ip addr show enp3s0
+```
+
+```text
+2: enp3s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 state UP
+    link/ether a8:a1:59:12:4c:08 brd ff:ff:ff:ff:ff:ff
+    inet 192.168.1.15/24 brd 192.168.1.255 scope global dynamic enp3s0
+```
+
+```bash
+ip route
+```
+
+```text
+default via 192.168.1.254 dev enp3s0 proto dhcp src 192.168.1.15
+192.168.1.0/24 dev enp3s0 proto kernel scope link src 192.168.1.15
+```
+
+```bash
+ip neigh show 192.168.1.254
+```
+
+```text
+192.168.1.254 dev enp3s0 lladdr 34:27:92:ab:10:fe REACHABLE
+```
+
+On sait désormais avec certitude que pour toute trame sortant vers Internet, l'en-tête Ethernet du PC fixe portera `MAC src = a8:a1:59:12:4c:08` et `MAC dst = 34:27:92:ab:10:fe` (la box), tandis que l'en-tête IPv4 portera `IP src = 192.168.1.15` et l'IP du serveur distant (avant la traduction NAT de la box).
+
+**3. Exemple de tableau des couches :**
+
+| Élément | Couche OSI principale | Couche TCP/IP | Ce qu'il traite |
+| --- | --- | --- | --- |
+| Câble Cat6, fibre FTTH, ONT | 1 · Physique | Accès réseau | Signaux électriques / lumineux |
+| Switch du bureau, switch et AP Wi-Fi de la box | 2 · Liaison | Accès réseau | Trames 802.3 / 802.11, adresses MAC |
+| Fonction routeur de la box | 3 · Réseau | Internet | Paquets IPv4/IPv6, table de routage |
+| Fonction pare-feu de la box | 3 et 4 · Réseau / Transport | Internet / Transport | IP, ports TCP/UDP, table d'états des connexions |
+| Serveur DHCP et relais DNS de la box | 7 · Application | Application | Baux IP et requêtes de noms de domaine |
+
+### pour aller plus loin
+
+Conserve précieusement cette fiche : au module 2 tu relèveras les constructeurs (OUI) de chaque adresse MAC de ton réseau, au module 4 tu découperas un plan d'adressage complet, et au module 10 tu captureras une vraie trame sur ton interface pour la comparer à ton schéma.
+
+## à retenir
+
+- Tu maîtrises le socle conceptuel des réseaux : **protocoles et normes** (IETF, IEEE, IANA), **modèles OSI et TCP/IP**, **encapsulation** (données, segment, paquet, trame, bits), **équipements** (hub, switch, AP, routeur, pare-feu), **architecture d'Internet** (AS, transit, peering, IXP) et **lecture d'une RFC**.
+- Un réseau domestique contient déjà toutes les briques d'un réseau d'entreprise, condensées dans une box : savoir les séparer par couches est le meilleur réflexe d'architecture.
+- Dans le module 2 (**Le support et la liaison**), tu descends sur le terrain des couches 1 et 2 : signaux, cuivre et fibre, Wi-Fi et WPA3, Ethernet, adresses MAC et protocole ARP.

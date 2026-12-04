@@ -1,0 +1,273 @@
+---
+refCode: CL-LSN-03001-V01
+slug: reseaux-protocole-et-normes
+title: "Ce qu'est un protocole et qui écrit les normes"
+description: "Comprendre pourquoi deux machines ont besoin d'un protocole commun : syntaxe, sémantique, chronologie, machines à états, et rôle de l'IETF, de l'IEEE, de l'IANA et de l'ISO."
+category: NETWORK
+difficulty: BEGINNER
+estimatedMinutes: 40
+xpReward: 250
+prerequisites: []
+---
+
+Deux ordinateurs reliés par un câble ou par des ondes radio ne savent échanger qu'une seule chose : des suites de bits. Sans accord préalable sur ce que signifient ces bits, où commence un message, où il finit et qui a le droit de parler à quel moment, aucun navigateur ne pourrait afficher une page web et aucun serveur ne pourrait répondre à une requête. Cet accord rigoureux, écrit noir sur blanc et implémenté par chaque fabricant et chaque système d'exploitation, porte un nom : un **protocole**.
+
+## objectifs
+
+À la fin de cette leçon, tu sais :
+
+- définir un protocole réseau à travers ses quatre composantes : syntaxe, sémantique, chronologie et gestion des erreurs ;
+- expliquer ce qu'est une machine à états et pourquoi un protocole réseau en dépend pour ne pas se bloquer ;
+- distinguer les rôles des grands organismes de normalisation : IETF, IEEE, IANA, W3C et ISO ;
+- observer un échange protocolaire réel ligne par ligne et vérifier les ports attribués par l'IANA sur une machine Linux.
+
+## pourquoi ça compte
+
+Un téléphone fabriqué en Corée du Sud, une box internet française, un routeur américain et un serveur Debian hébergé en Allemagne se parlent chaque seconde sans que leurs concepteurs ne se soient jamais rencontrés. Si cela fonctionne, ce n'est pas par magie et ce n'est pas parce qu'une seule entreprise contrôle toute la chaîne : c'est parce que tous ces équipements implémentent les mêmes normes publiques.
+
+Comprendre la notion de protocole change complètement ta façon de lire une panne réseau ou une faille de sécurité. Quand une connexion échoue avec `Connection refused`, un `400 Bad Request` ou un délai d'attente dépassé, ce n'est jamais un caprice de la machine : c'est un protocole qui applique une règle précise face à un message mal formé, un état inattendu ou un silence trop long. En sécurité offensive comme en défense, presque toutes les attaques réseau exploitent une ambiguïté ou un écart entre la spécification d'un protocole et la façon dont un programme l'a codé.
+
+## les quatre piliers d'un protocole
+
+Dans la vie courante, un appel téléphonique obéit déjà à un protocole implicite. Quand le téléphone sonne, quelqu'un décroche et dit « Allô ». L'appelant se présente, pose sa question, attend la réponse, puis les deux interlocuteurs se saluent avant de raccrocher. Si l'un parle pendant que l'autre raccroche, ou si les deux parlent une langue différente, la communication échoue.
+
+En informatique, rien ne peut rester implicite. Un programme ne devine pas l'intention de son interlocuteur : il lit des octets un par un. Un protocole réseau formalise donc quatre éléments précis.
+
+### la syntaxe : la forme exacte des messages
+
+La **syntaxe** définit le format de chaque message : l'ordre des champs, leur taille en bits ou en octets, l'encodage des caractères et les séparateurs utilisés.
+
+Dans un protocole binaire comme IPv4 ou TCP, la syntaxe fixe au bit près la position de chaque information : les quatre premiers bits d'un paquet IPv4 indiquent toujours la version (`0100`, soit 4), les quatre bits suivants donnent la longueur de l'en-tête. Si un programme décale un champ d'un seul octet, le destinataire lit des valeurs absurdes.
+
+Dans un protocole textuel comme HTTP/1.1 ou SMTP, la syntaxe définit des mots-clés en ASCII et des fins de ligne strictes. Par exemple, en HTTP/1.1, chaque ligne d'en-tête doit se terminer par la séquence retour chariot suivi d'un saut de ligne (`\r\n`, notée `CRLF`), et une ligne vide marque la fin des en-têtes.
+
+### la sémantique : le sens de chaque valeur
+
+La **sémantique** dit ce que signifie chaque champ et quelle action le récepteur doit entreprendre quand il le lit. Connaître le format ne suffit pas : deux programmes doivent donner exactement la même interprétation au même code.
+
+Dans HTTP, les trois chiffres `200`, `301`, `404` et `503` ont tous la même syntaxe (trois chiffres ASCII après la version du protocole), mais des sémantiques totalement opposées. Un `301` ordonne au client de suivre une nouvelle adresse indiquée dans l'en-tête `Location` ; un `404` signifie que la ressource demandée n'existe pas ; un `503` indique que le serveur est temporairement surchargé et que réessayer plus tard a du sens.
+
+### la chronologie : qui parle quand, et combien de temps attendre
+
+La **chronologie** (ou synchronisation) encadre l'ordre des échanges et les délais. Qui envoie le premier message ? Doit-on attendre un accusé de réception avant d'envoyer la suite ? Combien de secondes patiente-t-on avant de considérer que l'interlocuteur a disparu ?
+
+Sans règles de chronologie, deux machines pourraient rester figées indéfiniment à s'attendre l'une l'autre, ou un émetteur rapide pourrait noyer un récepteur plus lent sous des millions d'octets qu'il n'a pas le temps de traiter. Les protocoles définissent donc des délais d'attente (*timeouts*), des temporisations entre essais (*backoff*) et des fenêtres d'envoi.
+
+### la gestion des erreurs et des cas limites
+
+Sur un réseau réel, des câbles se débranchent, des ondes Wi-Fi subissent des interférences, des routeurs saturent et des paquets arrivent dans le désordre, en double ou abîmés. Un protocole sérieux prévoit donc explicitement quoi faire quand tout ne se passe pas bien :
+
+- **détecter les données corrompues**, grâce à une somme de contrôle (*checksum*) ou un code de redondance cyclique (*CRC*) ;
+- **rejeter ou ignorer** un message inattendu sans faire planter le programme ;
+- **signaler le problème** par un code d'erreur clair ou redemander la partie manquante ;
+- **fermer proprement** une session quand un délai expire, afin de libérer la mémoire occupée par la connexion.
+
+<Diagram caption="Les quatre composantes d'un protocole réseau">
+flowchart LR
+  P["Protocole réseau"] --> S1["Syntaxe : format, taille des champs, séparateurs"]
+  P --> S2["Sémantique : sens des codes et actions attendues"]
+  P --> S3["Chronologie : ordre des échanges, délais, cadence"]
+  P --> S4["Gestion d'erreurs : détection, reprise, fermeture propre"]
+</Diagram>
+
+## protocoles avec état et sans état
+
+Certains protocoles gardent en mémoire l'historique de la conversation en cours, d'autres traitent chaque requête comme si elle venait d'un inconnu. Cette distinction, entre protocole **avec état** (*stateful*) et protocole **sans état** (*stateless*), structure toute l'architecture d'Internet.
+
+### un protocole sans état : simple et résistant
+
+Dans un protocole sans état, chaque message contient toutes les informations nécessaires pour être compris et traité isolément. Le serveur n'a pas besoin de se souvenir des messages précédents.
+
+HTTP est conçu ainsi à l'origine : une requête `GET /articles/reseau` apporte son adresse, ses préférences de langue et ses en-têtes. Si le serveur redémarre entre deux requêtes, ou si ta seconde requête arrive sur un second serveur derrière un répartiteur de charge, cela fonctionne sans heurt. Les applications web recréent ensuite une notion de session par-dessus HTTP grâce aux cookies ou aux jetons d'authentification, mais le protocole de transport des pages lui-même reste sans état.
+
+### un protocole avec état : la machine à états
+
+À l'inverse, un protocole avec état fait évoluer chaque connexion à travers un ensemble fini d'**états**, reliés par des **transitions** déclenchées par des événements (réception d'un message, expiration d'un minuteur, demande de l'application). On représente ce fonctionnement par une **machine à états finis** (*Finite State Machine*).
+
+TCP ou SMTP fonctionnent de cette manière. Avant d'envoyer le corps d'un courriel en SMTP, le client doit d'abord se présenter (`EHLO`), puis annoncer l'expéditeur (`MAIL FROM`), puis au moins un destinataire (`RCPT TO`), et seulement ensuite envoyer `DATA`. Si un client envoie `DATA` tout de suite après s'être connecté, le serveur répond `503 Bad sequence of commands` : la syntaxe de la commande `DATA` est juste, mais la transition est interdite dans l'état actuel.
+
+<Diagram caption="Exemple simplifié de machine à états (échange SMTP)">
+flowchart LR
+  A["Connecté"] -->|"EHLO"| B["Salué"]
+  B -->|"MAIL FROM"| C["Expéditeur connu"]
+  C -->|"RCPT TO"| D["Destinataire connu"]
+  D -->|"DATA"| E["Envoi du message"]
+  E -->|"Point seul sur une ligne"| B
+  B -->|"QUIT"| F["Fermé"]
+</Diagram>
+
+<Callout type="info">
+Penser en machine à états est une habitude précieuse en sécurité. Une vulnérabilité logique consiste souvent à trouver une séquence de messages qui saute une étape, par exemple atteindre un état « authentifié » sans passer par la vérification d'identité.
+</Callout>
+
+## protocole ouvert contre protocole propriétaire
+
+Un protocole peut être **ouvert** (sa spécification complète est publiée, librement consultable et implémentable par n'importe qui) ou **propriétaire** (défini et contrôlé par un seul éditeur, souvent non documenté publiquement).
+
+Les protocoles ouverts dominent les fondations d'Internet parce qu'ils garantissent l'**interopérabilité** : un serveur web Nginx sur Linux parle à un navigateur Firefox sur Windows, Safari sur macOS ou Chromium sur Android sans accord commercial particulier. De plus, un protocole ouvert bénéficie d'une relecture publique par des milliers d'ingénieurs et de chercheurs en sécurité avant même d'être adopté, ce qui élimine une large partie des défauts de conception.
+
+Les protocoles propriétaires existent encore dans des niches : certains équipements industriels anciens, des protocoles internes d'éditeurs réseau comme CDP (Cisco Discovery Protocol, doublé depuis par le standard ouvert LLDP), ou des messageries fermées. Leur limite apparaît dès qu'il faut mélanger plusieurs fournisseurs ou auditer leur sécurité : sans spécification publique, on doit faire confiance à l'éditeur ou procéder par rétro-ingénierie.
+
+## qui écrit les normes réseau
+
+Aucun gouvernement et aucune entreprise unique ne dirige Internet. Les règles sont élaborées par plusieurs organismes spécialisés, chacun sur son périmètre technique, presque toujours par consensus d'ingénieurs.
+
+| Organisme | Nom complet | Périmètre principal | Exemples de normes |
+| --- | --- | --- | --- |
+| **IETF** | Internet Engineering Task Force | Protocoles d'Internet (routage, transport, services, sécurité) | IPv4, IPv6, TCP, UDP, DNS, HTTP, TLS, SSH (publiés en RFC) |
+| **IEEE** | Institute of Electrical and Electronics Engineers | Couches matérielles et réseaux locaux (câbles, radio, commutation) | IEEE 802.3 (Ethernet), IEEE 802.11 (Wi-Fi), IEEE 802.1Q (VLAN) |
+| **IANA** | Internet Assigned Numbers Authority | Registre mondial des identifiants uniques | Ports TCP/UDP, blocs d'adresses IP, racine DNS, types MIME |
+| **W3C** | World Wide Web Consortium | Technologies du Web au-dessus de HTTP | HTML, CSS, DOM, SVG, accessibilité WCAG |
+| **ISO** | International Organization for Standardization | Normes internationales générales et modèle de référence | Modèle OSI (ISO/IEC 7498), ISO/IEC 27001 |
+| **UIT / ITU** | Union internationale des télécommunications | Télécommunications longue distance, spectre radio, certificats | X.509 (format des certificats TLS), normes fibre optique |
+
+### l'IETF et sa devise
+
+L'IETF a une particularité qui surprend souvent : on n'y adhère pas comme membre payant, et les entreprises n'y votent pas. Les participants interviennent à titre individuel dans des groupes de travail ouverts à tous via des listes de diffusion publiques. La devise historique de l'IETF, formulée par David Clark en 1992, résume bien sa philosophie : *« Nous rejetons les rois, les présidents et les votes. Nous croyons au consensus approximatif et au code qui fonctionne. »*
+
+Un protocole ne devient pas une norme IETF simplement parce qu'il a l'air élégant sur papier : il doit exister plusieurs implémentations indépendantes qui prouvent qu'elles savent se parler sans ambiguïté. Tous les documents techniques publiés par l'IETF portent un numéro de **RFC** (*Request for Comments*). Tu apprendras à les lire efficacement dans la dernière leçon de ce module.
+
+### l'IEEE et la famille 802
+
+Là où l'IETF s'occupe des paquets qui traversent Internet, l'IEEE définit la façon dont les signaux circulent sur un câble de cuivre, une fibre optique ou une onde radio locale. Son comité **802** regroupe les normes que tu rencontreras à chaque pas : `802.3` pour Ethernet, `802.11` pour le Wi-Fi, `802.1Q` pour les VLAN, `802.1X` pour l'authentification des équipements sur un port réseau.
+
+### l'IANA : le carnet d'adresses mondial
+
+Si deux éditeurs décidaient tous les deux d'utiliser le numéro de port 80 ou le même identifiant de protocole dans l'en-tête IP, les machines ne sauraient plus à quel service remettre les paquets. L'**IANA** tient à jour les registres officiels qui évitent ces collisions :
+
+- l'attribution des grands blocs d'adresses IP aux cinq registres régionaux (en Europe, c'est le **RIPE NCC** qui distribue ensuite les adresses aux opérateurs et entreprises) ;
+- la gestion de la zone racine du DNS ;
+- la liste officielle des numéros de protocoles (TCP vaut 6, UDP vaut 17, ICMP vaut 1) et des numéros de ports enregistrés (22 pour SSH, 53 pour DNS, 80 pour HTTP, 443 pour HTTPS).
+
+<Callout type="warning">
+Un numéro de port attribué par l'IANA est une convention, pas une loi physique. Rien n'empêche un administrateur de faire écouter un serveur SSH sur le port 2222 ou un serveur HTTP sur le port 8080. Mais respecter les conventions permet aux clients de se connecter sans configuration manuelle.
+</Callout>
+
+## démonstration : lire un échange protocolaire et les registres locaux
+
+Sur n'importe quelle machine Linux, une copie du registre des protocoles et des ports de l'IANA vit dans deux fichiers texte : `/etc/protocols` et `/etc/services`. Regardons comment un administrateur les consulte et comment un protocole textuel se lit à l'œil nu.
+
+**Étape 1 : consulter les numéros de protocoles.**
+
+```bash
+grep -E '^(icmp|tcp|udp)\b' /etc/protocols
+```
+
+```text
+icmp    1       ICMP            # internet control message protocol
+tcp     6       TCP             # transmission control protocol
+udp     17      UDP             # user datagram protocol
+```
+
+Ces numéros ne sont pas décoratifs : dans l'en-tête de chaque paquet IPv4, le champ *Protocol* contient précisément le nombre `6` pour annoncer un segment TCP ou `17` pour un datagramme UDP.
+
+**Étape 2 : consulter les ports enregistrés.**
+
+```bash
+grep -E '^(ssh|domain|http|https)\b' /etc/services
+```
+
+```text
+ssh             22/tcp
+domain          53/tcp
+domain          53/udp
+http            80/tcp          www
+https           443/tcp
+```
+
+Remarque que `domain` (le service DNS) apparaît deux fois : sur TCP et sur UDP. Un protocole applicatif peut s'appuyer sur plusieurs protocoles de transport selon le besoin.
+
+**Étape 3 : observer la syntaxe et la sémantique d'un échange HTTP.**
+
+Avec `curl -v` (mode verbeux), le signe `>` marque les lignes envoyées par le client et `<` marque celles renvoyées par le serveur :
+
+```bash
+curl -v http://example.com/
+```
+
+```text
+> GET / HTTP/1.1
+> Host: example.com
+> User-Agent: curl/8.5.0
+> Accept: */*
+>
+< HTTP/1.1 200 OK
+< Content-Type: text/html; charset=UTF-8
+< Content-Length: 1256
+<
+<!doctype html>...
+```
+
+On retrouve en dix lignes les quatre piliers vus plus haut : la **syntaxe** (`MÉTHODE CHEMIN VERSION`, en-têtes `Nom: Valeur`, ligne vide séparatrice), la **sémantique** (`GET` demande une lecture, `200 OK` confirme le succès, `Content-Length` annonce exactement 1 256 octets de corps), et la **chronologie** (le client ouvre le dialogue, le serveur répond, puis la ligne vide sépare les métadonnées du contenu).
+
+## à toi de jouer
+
+Commence par associer chaque organisme de normalisation à son rôle exact.
+
+<MatchPairs
+  id="m1-l1-organismes"
+  title="Qui normalise quoi ?"
+  task="Associe chaque organisme à son périmètre technique principal."
+  pairs={[
+    { "left": "IETF", "right": "Protocoles d'Internet publiés sous forme de RFC (IP, TCP, HTTP, TLS)" },
+    { "left": "IEEE", "right": "Normes des réseaux locaux 802.3 (Ethernet) et 802.11 (Wi-Fi)" },
+    { "left": "IANA", "right": "Registres mondiaux des ports, numéros de protocoles et blocs IP" },
+    { "left": "W3C", "right": "Standards du Web comme HTML, CSS et l'accessibilité WCAG" }
+  ]}
+  explanation="Chaque organisme couvre un étage précis : IEEE pour le lien physique et local, IETF pour les protocoles Internet, IANA pour les registres uniques, W3C pour le Web."
+/>
+
+Maintenant, interroge une machine Linux pour retrouver le numéro de protocole de TCP, le port officiel de HTTPS et un échange HTTP complet.
+
+<SimulatedTerminal
+  shell="bash"
+  title="Observer les registres IANA et un échange HTTP"
+  commands={{
+    "grep '^tcp' /etc/protocols": "tcp\t6\tTCP\t\t# transmission control protocol",
+    "grep '^https' /etc/services": "https\t\t443/tcp\t\t\t# http protocol over TLS/SSL",
+    "curl -v http://example.com/": "* Trying 93.184.216.34:80...\n* Connected to example.com (93.184.216.34) port 80\n> GET / HTTP/1.1\n> Host: example.com\n> User-Agent: curl/8.5.0\n> Accept: */*\n>\n< HTTP/1.1 200 OK\n< Content-Type: text/html; charset=UTF-8\n< Content-Length: 1256\n<\n<!doctype html><title>Example Domain</title>",
+  }}
+  expectedCommands={["grep '^tcp' /etc/protocols", "grep '^https' /etc/services", "curl -v http://example.com/"]}
+  hints={[
+    "Les numéros de protocoles IP vivent dans /etc/protocols : filtre la ligne qui commence par tcp.",
+    "Les ports enregistrés sont dans /etc/services : cherche ^https.",
+    "Lance curl -v http://example.com/ pour voir les en-têtes envoyés (>) et reçus (<).",
+  ]}
+/>
+
+## les pièges
+
+- **Confondre un protocole et un logiciel.** SSH est un protocole (spécifié par les RFC 4251 à 4254) ; OpenSSH, PuTTY et Dropbear sont des logiciels qui implémentent ce protocole. De même, HTTP est un protocole, tandis que Nginx, Apache et Caddy sont des serveurs qui le parlent.
+- **Croire qu'un protocole « sans état » interdit d'avoir des comptes utilisateurs.** HTTP est sans état au niveau du protocole, mais les applications s'appuient sur des cookies ou des en-têtes `Authorization` envoyés à chaque requête pour retrouver la session côté serveur.
+- **Confondre IETF, IEEE et ISO.** Retiens un repère simple : IEEE commence par le matériel et les réseaux locaux (`802.*`), IETF publie les RFC d'Internet (IP, TCP, DNS, HTTP, TLS), et ISO publie le modèle de référence OSI et les normes générales.
+- **Penser que le port garantit le protocole qui tourne derrière.** Le port 443 est réservé à HTTPS par convention IANA, mais un attaquant ou un administrateur peut faire écouter un autre service sur 443. En diagnostic comme en audit, on vérifie toujours le dialogue réel, pas uniquement le numéro de port.
+- **Négliger la chronologie et les timeouts.** Un protocole dont la syntaxe est valide mais qui ne borne pas ses délais d'attente peut être saturé très facilement : des milliers de clients ouvrent une connexion sans jamais la terminer et épuisent la mémoire du serveur (c'est le principe des attaques de type Slowloris).
+
+## pour aller plus loin
+
+<ExternalLink href="https://www.ietf.org/about/introduction/" description="Présentation officielle du fonctionnement de l'IETF et de ses groupes de travail">Introduction à l'IETF</ExternalLink>
+
+<ExternalLink href="https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml" description="Le registre officiel mondial des noms de services et numéros de ports TCP/UDP">Registre des ports de l'IANA</ExternalLink>
+
+<ExternalLink href="https://www.iana.org/assignments/protocol-numbers/protocol-numbers.xhtml" description="La liste officielle des numéros de protocoles inscrits dans les paquets IP">Registre des numéros de protocoles IANA</ExternalLink>
+
+<ExternalLink href="https://standards.ieee.org/ieee/802/" description="La famille de normes IEEE 802 pour Ethernet, Wi-Fi et les réseaux locaux">Normes IEEE 802</ExternalLink>
+
+## quiz
+
+<QuizGroup>
+  <Quiz id="m1-l1-q1" question="Quels sont les quatre piliers qui définissent complètement un protocole réseau ?" options={["Le câble, la carte réseau, le switch et le routeur", "La syntaxe, la sémantique, la chronologie et la gestion des erreurs", "L'adresse MAC, l'adresse IP, le port et le nom de domaine", "Le chiffrement, la compression, le routage et l'affichage"]} correct={1} explanation="Un protocole fixe la forme exacte des messages (syntaxe), le sens de chaque champ (sémantique), l'ordre et les délais des échanges (chronologie) ainsi que la conduite à tenir face aux pertes ou messages invalides (gestion des erreurs)." />
+  <Quiz id="m1-l1-q2" question="Dans HTTP/1.1, deux réponses renvoient respectivement 200 et 404. Toutes deux sont des nombres de trois chiffres. De quel aspect du protocole relève leur différence de sens ?" options={["La syntaxe", "La sémantique", "La couche physique", "L'encapsulation"]} correct={1} explanation="Leur syntaxe est identique (trois chiffres ASCII), mais leur sémantique diffère : 200 signifie succès, 404 signifie ressource introuvable." />
+  <Quiz id="m1-l1-q3" question="Pourquoi dit-on qu'un serveur SMTP implémente une machine à états ?" options={["Parce qu'il enregistre tous les courriels sur disque", "Parce que les commandes autorisées dépendent de l'étape atteinte dans la session en cours", "Parce qu'il ne fonctionne que sur un système Linux", "Parce qu'il chiffre chaque message automatiquement"]} correct={1} explanation="En SMTP, envoyer DATA avant EHLO, MAIL FROM et RCPT TO est refusé : chaque commande déclenche une transition précise d'un état vers un autre." />
+  <Quiz id="m1-l1-q4" question="Quel organisme publie les normes Ethernet (802.3) et Wi-Fi (802.11) ?" options={["L'IETF", "Le W3C", "L'IEEE", "L'IANA"]} correct={2} explanation="L'IEEE gère la famille 802 (Ethernet, Wi-Fi, VLAN, 802.1X). L'IETF publie les RFC des protocoles Internet (IP, TCP, HTTP, TLS) et l'IANA tient les registres d'identifiants." />
+  <Quiz id="m1-l1-q5" question="Quel est le rôle principal de l'IANA ?" options={["Écrire le code source du noyau Linux", "Maintenir les registres mondiaux d'identifiants uniques (ports, numéros de protocoles, blocs IP, racine DNS)", "Fabriquer les routeurs cœur de réseau", "Vendre des certificats TLS aux sites web"]} correct={1} explanation="L'IANA coordonne les registres numériques mondiaux pour éviter que deux protocoles ou deux organisations n'utilisent le même identifiant." />
+  <Quiz id="m1-l1-q6" question="Quelle affirmation distingue correctement un protocole d'une implémentation ?" options={["OpenSSH est un protocole et SSH est un logiciel", "SSH est un protocole ouvert ; OpenSSH et PuTTY sont des logiciels qui l'implémentent", "Un protocole ouvert ne peut avoir qu'une seule implémentation officielle", "Un protocole et un logiciel désignent exactement la même chose"]} correct={1} explanation="Un protocole est une spécification (les règles) ; une implémentation est un programme concret qui respecte ces règles. Plusieurs implémentations indépendantes peuvent communiquer si elles suivent la même norme." />
+</QuizGroup>
+
+## à retenir
+
+- Un **protocole** est un accord formel qui fixe la **syntaxe** (format), la **sémantique** (sens), la **chronologie** (ordre et délais) et la **gestion des erreurs** d'un échange entre machines.
+- Un protocole **sans état** (comme HTTP) traite chaque requête isolément ; un protocole **avec état** (comme TCP ou SMTP) suit une **machine à états** avec des transitions précises.
+- Ne confonds jamais un **protocole** (la spécification, par exemple SSH ou HTTP) et son **implémentation** (OpenSSH, Nginx, Firefox).
+- Les normes reposent sur plusieurs organismes complémentaires : **IEEE** (couches locales 802), **IETF** (RFC d'Internet), **IANA** (registres mondiaux des ports, protocoles et IP), **W3C** (Web) et **ISO**.
+- Sur Linux, `/etc/protocols` et `/etc/services` reflètent localement les registres IANA, et `curl -v` permet d'observer un échange protocolaire textuel en direct.

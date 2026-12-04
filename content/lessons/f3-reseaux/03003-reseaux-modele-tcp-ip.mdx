@@ -1,0 +1,242 @@
+---
+refCode: CL-LSN-03003-V01
+slug: reseaux-modele-tcp-ip
+title: "Le modèle TCP/IP : l'architecture réelle d'Internet"
+description: "Comprendre les quatre couches du modèle TCP/IP (RFC 1122), sa correspondance avec OSI, le principe du sablier IP et la façon dont un système d'exploitation implémente la pile réseau."
+category: NETWORK
+difficulty: BEGINNER
+estimatedMinutes: 40
+xpReward: 250
+prerequisites: ["CL-LSN-03002-V01"]
+---
+
+Le modèle OSI est né d'un comité de normalisation qui cherchait une architecture idéale avant d'écrire les logiciels. Le modèle **TCP/IP** a suivi le chemin exactement inverse : des ingénieurs ont d'abord construit un réseau qui fonctionnait (ARPANET, puis Internet), puis ont formalisé le modèle en quatre couches à partir des protocoles déjà déployés. Si l'on parle en numéros OSI pour discuter entre humains, c'est bien la pile TCP/IP qui tourne aujourd'hui dans chaque ordinateur, chaque téléphone et chaque routeur de la planète.
+
+## objectifs
+
+À la fin de cette leçon, tu sais :
+
+- nommer les quatre couches du modèle TCP/IP (RFC 1122) et expliquer le rôle de chacune ;
+- établir la correspondance exacte entre les sept couches du modèle OSI et les quatre couches de TCP/IP ;
+- expliquer le modèle en sablier centré sur IP et pourquoi cette conception a permis la croissance d'Internet ;
+- situer où vit chaque couche TCP/IP dans un système Linux (pilote matériel, noyau, espace utilisateur et sockets).
+
+## pourquoi ça compte
+
+Quand tu lis la documentation d'un pare-feu, le code source d'une application réseau ou une RFC de l'IETF, tu ne rencontreras pratiquement jamais de « couche session » ou de « couche présentation » séparées. En revanche, tu travailleras tous les jours avec des interfaces réseau, IP, TCP/UDP et des protocoles applicatifs.
+
+Comprendre pourquoi TCP/IP ne possède que quatre couches t'évite une confusion classique chez les débutants : chercher à tout prix où se cache la couche 5 dans Linux alors qu'elle n'y existe pas comme composant distinct. Tu sauras aussi faire le pont sans effort entre les deux vocabulaires : quand un collègue dit « couche 2 OSI », tu traduis immédiatement en « couche Accès réseau / Liaison » ; quand une RFC parle de « couche Internet », tu sais qu'il s'agit de la couche 3 OSI.
+
+## d'ARPANET à la RFC 1122 : la pragmatique avant la théorie
+
+Dans les années 1970, le département américain de la Défense finance des recherches pour relier des réseaux hétérogènes : liaisons satellites, liens radio, réseaux locaux câblés. Vint Cerf et Bob Kahn conçoivent alors les bases de TCP et IP (publiées dès 1974, puis séparées en IPv4 et TCP dans les RFC 791 et 793 en 1981).
+
+Le modèle conceptuel qui décrit cette pile, appelé **modèle TCP/IP** (ou modèle DoD / modèle Internet), est formalisé en 1989 dans la **RFC 1122** (*Requirements for Internet Hosts*). Il ne retient que **quatre couches**, parce que l'expérience terrain a montré que séparer strictement les couches 5, 6 et 7 compliquait inutilement les programmes, et que les détails électriques et de trames dépendaient entièrement de la technologie de lien utilisée.
+
+## les quatre couches du modèle TCP/IP
+
+### 1. couche accès réseau (Link / Network Access)
+
+Cette couche regroupe tout ce qui concerne la transmission physique et locale entre deux interfaces directement connectées sur un même lien. Elle correspond à l'ensemble des **couches 1 et 2 du modèle OSI** (Physique et Liaison de données).
+
+Le modèle TCP/IP est volontairement agnostique sur cette couche : peu importe que le support soit de l'Ethernet 10 Gbit/s en fibre optique, du Wi-Fi 6, de la 5G ou une liaison série. Tant que la couche accès réseau sait transporter un paquet IP d'une carte à une carte voisine, tout ce qui se trouve au-dessus fonctionne sans modification. On y retrouve Ethernet (IEEE 802.3), Wi-Fi (IEEE 802.11), PPP, les pilotes de cartes réseau et le protocole **ARP** (qui fait le lien entre IPv4 et les adresses MAC).
+
+### 2. couche internet (Internet)
+
+Elle correspond exactement à la **couche 3 du modèle OSI** (Réseau). Son rôle est unique et décisif : attribuer une adresse logique à chaque interface et acheminer des paquets d'un réseau à un autre, potentiellement à travers des dizaines de routeurs, sans garantir qu'ils arrivent dans l'ordre ni même qu'ils arrivent tous.
+
+On parle de remise **au mieux** (*best-effort*). Pourquoi ne pas mettre la fiabilité directement dans IP ? Parce que tous les usages n'en veulent pas (un appel vocal préfère perdre 20 millisecondes de son plutôt que d'attendre une retransmission une seconde trop tard), et parce que garder les routeurs simples et sans état par connexion permet au cœur d'Internet de traiter des milliards de paquets par seconde.
+
+Les protocoles centraux de cette couche sont **IPv4**, **IPv6**, **ICMP** (messages d'erreur et de diagnostic) et **ICMPv6** (qui intègre en plus la découverte des voisins en IPv6).
+
+### 3. couche transport (Transport)
+
+Elle correspond à la **couche 4 du modèle OSI**. Elle assure la communication **de bout en bout** entre deux programmes tournant sur les machines source et destination, en s'appuyant sur les numéros de ports.
+
+Elle propose plusieurs protocoles adaptés aux besoins des applications :
+
+- **TCP** (*Transmission Control Protocol*) : connexion fiable, flux d'octets ordonné, retransmissions, contrôle de flux et de congestion ;
+- **UDP** (*User Datagram Protocol*) : envoi rapide de datagrammes indépendants, sans établissement de connexion ni garantie de remise ;
+- **QUIC** (normalisé dans la RFC 9000) : transport moderne chiffré nativement, bâti au-dessus d'UDP pour accélérer HTTP/3 et résister aux changements de réseau (passage du Wi-Fi à la 5G).
+
+### 4. couche application (Application)
+
+Elle fusionne les **couches 5, 6 et 7 du modèle OSI** (Session, Présentation et Application). Chaque protocole applicatif choisit librement comment gérer ses sessions, son encodage, sa compression et sa sécurité.
+
+Ainsi, **HTTP/2** gère ses propres flux multiplexés (session), négocie la compression Brotli ou gzip et s'appuie sur **TLS** pour le chiffrement (présentation), et définit ses méthodes `GET`/`POST` et codes de statut (application). **SSH** intègre directement son chiffrement, son authentification et ses canaux multiples dans un même protocole. **DNS** reste ultra-compact pour tenir dans un seul datagramme UDP quand c'est possible.
+
+<Diagram caption="Correspondance entre le modèle OSI (7 couches) et le modèle TCP/IP (4 couches)">
+flowchart LR
+  subgraph OSI["Modèle OSI (7 couches)"]
+    O7["7 · Application"]
+    O6["6 · Présentation"]
+    O5["5 · Session"]
+    O4["4 · Transport"]
+    O3["3 · Réseau"]
+    O2["2 · Liaison de données"]
+    O1["1 · Physique"]
+  end
+  subgraph TCPIP["Modèle TCP/IP (RFC 1122)"]
+    T4["4 · Application (HTTP, DNS, SSH, TLS)"]
+    T3["3 · Transport (TCP, UDP, QUIC)"]
+    T2["2 · Internet (IPv4, IPv6, ICMP)"]
+    T1["1 · Accès réseau (Ethernet, Wi-Fi, pilotes)"]
+  end
+  O7 --> T4
+  O6 --> T4
+  O5 --> T4
+  O4 --> T3
+  O3 --> T2
+  O2 --> T1
+  O1 --> T1
+</Diagram>
+
+<Callout type="info">
+Tu croiseras parfois dans certains manuels (comme celui de Tanenbaum ou les supports Cisco récents) un **modèle hybride à 5 couches** qui conserve la séparation entre Physique (1) et Liaison de données (2), tout en fusionnant les couches 5, 6 et 7 en une seule couche Application (5). C'est une variante pratique, car sur le terrain on distingue toujours un problème de câble d'un problème de switch, alors qu'on ne sépare presque jamais Session et Présentation.
+</Callout>
+
+## le principe du sablier : pourquoi IP est au centre de tout
+
+Si tu représentes l'écosystème des protocoles par leur nombre à chaque niveau, la forme obtenue ressemble à un **sablier** (*hourglass model*) :
+
+- **en bas (Accès réseau)** : des dizaines de technologies physiques et de liaison différentes (Ethernet, Wi-Fi, fibre optique, 4G, 5G, satellite, Bluetooth) ;
+- **au goulot étroit (couche Internet)** : un seul protocole pivot, **IP** (en deux versions, IPv4 et IPv6) ;
+- **au-dessus (Transport puis Application)** : plusieurs transports (TCP, UDP, QUIC) puis des milliers d'applications (Web, courrier, streaming, visioconférence, jeux, objets connectés).
+
+<Diagram caption="Le modèle en sablier centré sur IP">
+flowchart TD
+  APP["Applications : HTTP, DNS, SSH, SMTP, WebRTC, MQTT, jeux..."] --> TR["Transport : TCP · UDP · QUIC"]
+  TR --> IP["Couche Internet : IPv4 / IPv6 (le point de convergence unique)"]
+  IP --> LINK["Accès réseau : Ethernet · Wi-Fi · 4G/5G · Fibre · Satellite"]
+</Diagram>
+
+Cette taille de guêpe explique le succès fulgurant d'Internet. Une nouvelle technologie d'accès (comme la 5G ou le Wi-Fi 7) n'a qu'une seule promesse à tenir : transporter des paquets IP. Dès qu'elle sait faire cela, les milliers d'applications existantes marchent immédiatement dessus. Réciproquement, un développeur qui invente une nouvelle application n'a jamais à se soucier du type de câble ou d'antenne utilisé par ses utilisateurs.
+
+## où vit la pile TCP/IP dans un système Linux
+
+Rien n'aide mieux à concrétiser un modèle que de voir où le code s'exécute réellement dans ta machine :
+
+- **dans le matériel (carte réseau / NIC)** : la couche physique et une partie de la couche liaison (vérification du CRC, filtrage d'adresse MAC, parfois même découpage matériel de segments TCP) ;
+- **dans le noyau Linux** : le pilote de la carte réseau, la gestion des trames Ethernet, **IPv4/IPv6**, **ICMP**, le routage, le pare-feu Netfilter (`nftables`), ainsi que **TCP** et **UDP** ;
+- **à la frontière (API Sockets)** : les appels système `socket()`, `bind()`, `listen()`, `connect()`, `send()` et `recv()` permettent à un programme ordinaire de demander au noyau d'ouvrir une connexion TCP ou d'envoyer un datagramme UDP ;
+- **dans l'espace utilisateur** : les programmes (Firefox, `curl`, `nginx`, `sshd`, `dig`) qui parlent les protocoles de la couche **Application** (HTTP, SSH, DNS) et utilisent des bibliothèques comme OpenSSL pour **TLS**.
+
+Cette frontière explique pourquoi une commande comme `ss` interroge directement le noyau pour lister toutes les connexions TCP et UDP actives sur la machine, quel que soit le programme qui les a ouvertes.
+
+## démonstration : suivre la pile TCP/IP de bout en bout
+
+Observons sur un serveur Linux comment les quatre couches TCP/IP apparaissent dans des commandes concrètes.
+
+**Couche Accès réseau : interfaces et voisins locaux (table ARP).**
+
+```bash
+ip neigh show
+```
+
+```text
+192.168.1.1 dev eth0 lladdr 00:0c:29:1a:2b:3c REACHABLE
+192.168.1.10 dev eth0 lladdr 52:54:00:ab:cd:ef STALE
+```
+
+Le noyau associe ici les adresses IPv4 locales (`192.168.1.1`) aux adresses MAC de la couche liaison (`00:0c:29:1a:2b:3c`) joignables sur `eth0`.
+
+**Couche Internet : routage et paramètres IP du noyau.**
+
+```bash
+ip route get 93.184.216.34
+```
+
+```text
+93.184.216.34 via 192.168.1.1 dev eth0 src 192.168.1.42 uid 1000
+```
+
+Pour atteindre `93.184.216.34`, la couche Internet du noyau consulte sa table de routage et répond instantanément : sortir par `eth0`, avec l'adresse source `192.168.1.42`, en passant par la passerelle `192.168.1.1`.
+
+**Couche Transport : connexions TCP établies et ports ouverts.**
+
+```bash
+ss -tunap
+```
+
+```text
+Netid State  Recv-Q Send-Q Local Address:Port   Peer Address:Port
+udp   UNCONN 0      0      127.0.0.53:53        0.0.0.0:*
+tcp   LISTEN 0      128    0.0.0.0:22           0.0.0.0:*
+tcp   ESTAB  0      0      192.168.1.42:51432   93.184.216.34:443
+```
+
+On voit à la fois un service UDP (le résolveur DNS local sur le port `53`), un serveur TCP en écoute (`LISTEN` sur le port `22`), et une connexion TCP active (`ESTAB`) vers le port `443` distant.
+
+**Couche Application : dialogue au-dessus du socket.**
+
+Une fois le socket TCP établi par le noyau, l'application en espace utilisateur (`curl`, navigateur, client SSH) y écrit simplement ses octets applicatifs, par exemple une négociation TLS suivie d'une requête HTTP.
+
+## à toi de jouer
+
+Commence par associer chaque couche du modèle TCP/IP à son équivalent dans le modèle OSI.
+
+<MatchPairs
+  id="m1-l3-osi-tcpip"
+  title="Faire le pont entre OSI et TCP/IP"
+  task="Associe chaque couche du modèle TCP/IP aux couches OSI qu'elle recouvre."
+  pairs={[
+    { "left": "Accès réseau (TCP/IP)", "right": "Physique + Liaison de données (OSI 1 et 2)" },
+    { "left": "Internet (TCP/IP)", "right": "Réseau (OSI 3)" },
+    { "left": "Transport (TCP/IP)", "right": "Transport (OSI 4)" },
+    { "left": "Application (TCP/IP)", "right": "Session + Présentation + Application (OSI 5, 6 et 7)" }
+  ]}
+  explanation="TCP/IP regroupe les couches 1-2 en Accès réseau et 5-6-7 en Application, tandis que les couches Internet (3) et Transport (4) correspondent exactement aux couches 3 et 4 d'OSI."
+/>
+
+Explore ensuite la pile TCP/IP dans un terminal : vérifie la table des voisins locaux (couche Accès réseau), le routage vers une IP distante (couche Internet) et les sockets actifs (couche Transport).
+
+<SimulatedTerminal
+  shell="bash"
+  scenario="network-recon"
+  title="Inspecter les couches de la pile TCP/IP"
+  commands={{
+    "ip neigh": "192.168.1.1 dev eth0 lladdr 00:0c:29:1a:2b:3c REACHABLE\n192.168.1.10 dev eth0 lladdr 52:54:00:ab:cd:ef STALE",
+    "ip route get 93.184.216.34": "93.184.216.34 via 192.168.1.1 dev eth0 src 192.168.1.42 uid 1000",
+  }}
+  expectedCommands={["ip neigh", "ip route get 93.184.216.34", "ss -tlnp"]}
+  hints={[
+    "ip neigh affiche les adresses MAC des voisins locaux (couche Accès réseau).",
+    "ip route get 93.184.216.34 interroge la décision de routage de la couche Internet.",
+    "ss -tlnp affiche les sockets TCP en écoute côté couche Transport.",
+  ]}
+/>
+
+## les pièges
+
+- **Opposer OSI et TCP/IP comme deux réseaux concurrents.** Ce ne sont pas deux technologies rivales qu'il faudrait choisir : TCP/IP est la pile de protocoles qui fait tourner Internet, et OSI est la grille de vocabulaire en 7 niveaux qu'on utilise pour l'expliquer et le dépanner.
+- **Croire que la couche Internet (IP) garantit la livraison des paquets.** IP est *best-effort* : un paquet IP peut être perdu, dupliqué ou livré dans le désordre sans qu'IP ne tente de le réémettre. La fiabilité est une option assurée au-dessus par TCP (ou par QUIC/l'application).
+- **Confondre le nom « TCP/IP » avec les seuls protocoles TCP et IP.** L'expression désigne toute la suite de protocoles Internet, qui inclut aussi UDP, ICMP, ARP, DNS, DHCP, HTTP, TLS et bien d'autres. Un échange DNS sur UDP fait pleinement partie de la suite TCP/IP.
+- **Oublier la séparation noyau / espace utilisateur.** Si un pare-feu noyau (`nftables`) bloque un paquet entrant, le serveur web en espace utilisateur ne le voit jamais passer. À l'inverse, si un certificat TLS expire, le noyau établit parfaitement la connexion TCP avant que l'application ne la referme.
+- **Mélanger modèle TCP/IP à 4 couches et modèle hybride à 5 couches dans un examen.** Dans la RFC 1122 (TCP/IP strict), il y a **4** couches : Accès réseau, Internet, Transport, Application. Si une question mentionne « 5 couches », il s'agit du modèle hybride qui scinde Accès réseau en Physique et Liaison.
+
+## pour aller plus loin
+
+<ExternalLink href="https://datatracker.ietf.org/doc/html/rfc1122" description="La RFC fondatrice qui formalise l'architecture en 4 couches de la pile TCP/IP">RFC 1122 : Requirements for Internet Hosts</ExternalLink>
+
+<ExternalLink href="https://datatracker.ietf.org/doc/html/rfc791" description="La spécification originale du protocole IPv4 (1981)">RFC 791 : Internet Protocol</ExternalLink>
+
+<ExternalLink href="https://datatracker.ietf.org/doc/html/rfc9293" description="La spécification consolidée et actuelle du protocole TCP">RFC 9293 : Transmission Control Protocol (TCP)</ExternalLink>
+
+## quiz
+
+<QuizGroup>
+  <Quiz id="m1-l3-q1" question="Combien de couches comporte le modèle TCP/IP défini par la RFC 1122 ?" options={["3 couches", "4 couches", "5 couches", "7 couches"]} correct={1} explanation="Le modèle TCP/IP officiel (RFC 1122) comporte 4 couches : Accès réseau (Link), Internet, Transport et Application." />
+  <Quiz id="m1-l3-q2" question="Quelles couches du modèle OSI sont regroupées dans la couche Application du modèle TCP/IP ?" options={["Physique et Liaison de données", "Réseau et Transport", "Session, Présentation et Application", "Transport, Session et Application"]} correct={2} explanation="Dans TCP/IP, les fonctions de session, de présentation (encodage, compression, chiffrement) et d'application sont regroupées dans la couche Application." />
+  <Quiz id="m1-l3-q3" question="Pourquoi décrit-on l'architecture d'Internet comme un « sablier » centré sur IP ?" options={["Parce que les paquets IP expirent au bout d'une heure", "Parce que de nombreuses technologies d'accès en bas et de nombreuses applications en haut convergent toutes sur un protocole unique au milieu : IP", "Parce que TCP est deux fois plus lent qu'UDP", "Parce qu'un routeur ne peut avoir que deux interfaces"]} correct={1} explanation="IP sert de point de convergence universel : toute nouvelle technologie de lien qui sait transporter IP rend immédiatement utilisables toutes les applications existantes." />
+  <Quiz id="m1-l3-q4" question="Que signifie le fait que la couche Internet (IP) fonctionne en mode « best-effort » ?" options={["Elle chiffre toujours les paquets au maximum", "Elle tente d'acheminer chaque paquet vers sa destination sans garantir l'ordre, l'absence de doublons ni la livraison", "Elle choisit automatiquement le lien le moins cher", "Elle retransmet chaque paquet perdu trois fois"]} correct={1} explanation="IP reste simple et sans état pour aller vite dans les routeurs. La fiabilité et les retransmissions sont confiées à la couche Transport (TCP ou QUIC) quand l'application en a besoin." />
+  <Quiz id="m1-l3-q5" question="Sur un système Linux, où sont implémentés IP, TCP et UDP ?" options={["Dans le navigateur web", "Dans le noyau Linux, accessibles aux programmes via l'interface des sockets", "Uniquement dans la carte réseau matérielle", "Dans le fichier /etc/services"]} correct={1} explanation="Le noyau Linux gère IP, ICMP, TCP, UDP et le routage. Les programmes en espace utilisateur (navigateur, nginx, sshd) ouvrent des sockets pour dialoguer avec cette pile." />
+  <Quiz id="m1-l3-q6" question="Quelle commande Linux interroge directement la table de routage du noyau pour savoir par quelle interface et quelle passerelle partira un paquet destiné à 93.184.216.34 ?" options={["ss -tlnp", "ip route get 93.184.216.34", "cat /etc/protocols", "ip neigh"]} correct={1} explanation="ip route get demande au noyau la décision exacte de routage (interface de sortie, adresse source et passerelle) pour une adresse de destination donnée." />
+</QuizGroup>
+
+## à retenir
+
+- Le **modèle TCP/IP** (RFC 1122) reflète l'architecture réellement implémentée sur Internet, en **4 couches** : **Accès réseau** (OSI 1–2), **Internet** (OSI 3), **Transport** (OSI 4) et **Application** (OSI 5–7).
+- **IP** est le goulot unique du **modèle en sablier** : il découple totalement les technologies matérielles en dessous et les services applicatifs au-dessus.
+- IP fonctionne en mode **best-effort** (sans garantie de remise) ; c'est la couche Transport (**TCP**, **QUIC**) ou l'application qui ajoute la fiabilité si nécessaire.
+- Sur Linux, les couches Accès réseau, Internet et Transport tournent dans le **noyau** ; les protocoles de la couche Application vivent en **espace utilisateur** et s'appuient sur les **sockets**.
+- Les deux modèles se complètent : TCP/IP pour l'architecture réelle, OSI (1 à 7) pour le vocabulaire de diagnostic au quotidien.
