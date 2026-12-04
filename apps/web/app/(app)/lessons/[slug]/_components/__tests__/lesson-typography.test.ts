@@ -49,13 +49,13 @@ describe("the lesson's typography", () => {
     expect(lessonRules.length).toBeGreaterThan(20);
   });
 
-  it("runs the prose to a comfortable reading measure inside the lesson column", () => {
-    // Prose is capped at 72ch inside --lesson-measure so lines stay readable on
-    // wide monitors while interactive blocks can still span the full column.
+  it("runs the prose to the lesson's measure, at a reading size", () => {
+    // The paragraphs were held to 720px, then 90 characters: half of the
+    // column of a 1920px screen. The measure is the page's (--lesson-measure).
     const measure = lessonRules.find((rule) =>
       rule.selectors.some((s) => s.startsWith("article.lesson-content > :is(p, ul, ol,")),
     );
-    expect(measure?.body).toMatch(/max-width: min\(var\(--lesson-measure\), 72ch\);/u);
+    expect(measure?.body).toMatch(/max-width: var\(--lesson-measure\);/u);
     const paragraph = lessonRules.find((rule) =>
       rule.selectors.includes("article.lesson-content > p"),
     );
